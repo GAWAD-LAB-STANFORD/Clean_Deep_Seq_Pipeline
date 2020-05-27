@@ -176,8 +176,7 @@ echo "### Processing samples ### - END: $(date)"
 
 echo "### Summarizing metrics ### - START: $(date)"
 SAMPLE_READ_COUNTS="${PROJECT}.sample_read_counts.tsv"
-READ_COUNT_SUFFIX=".read_counts.tsv"
-READ_COUNT_FILENAMES=( $(ls *${READ_COUNT_SUFFIX}) )
+READ_COUNT_FILENAMES=( $(ls *.read_counts.tsv) )
 head -n 1 ${READ_COUNT_FILENAMES[0]} > $SAMPLE_READ_COUNTS
 for i in ${READ_COUNT_FILENAMES[@]}; do tail -n +2 $i; done >> $SAMPLE_READ_COUNTS
 rm ${READ_COUNT_FILENAMES[@]}
@@ -206,22 +205,19 @@ if [ ! -z $RUN_DIR ]; then
     fi
 fi
 
-HS_METRICS_SUFFIX=".targets_interval_hs_metrics.txt"
-HS_METRICS_FILENAMES=( $(ls *${HS_METRICS_SUFFIX}) )
+HS_METRICS_FILENAMES=( $(ls *.targets_interval_hs_metrics.txt) )
 echo -e sample"\t"$(head -n 7 ${HS_METRICS_FILENAMES[0]} | tail -n 1) | sed 's/ /\t/g' > ${PROJECT}.merged_hs_metrics.tsv
-for i in ${HS_METRICS_FILENAMES[@]}; do echo -e $(echo $i | sed "s/$HS_METRICS_SUFFIX//")"\t"$(head -n 8 $i | tail -n 1); done | sed 's/ /\t/g' >> ${PROJECT}.merged_hs_metrics.tsv
+for i in ${HS_METRICS_FILENAMES[@]}; do echo -e $(echo $i | sed "s/.targets_interval_hs_metrics.txt//")"\t"$(head -n 8 $i | tail -n 1); done | sed 's/ /\t/g' >> ${PROJECT}.merged_hs_metrics.tsv
 rm ${HS_METRICS_FILENAMES[@]}
 
-INTERSECT_SUFFIX=".targets_intersections.txt"
-INTERSECT_FILENAMES=( $(ls *$INTERSECT_SUFFIX) )
+INTERSECT_FILENAMES=( $(ls *.targets_intersections.txt) )
 echo -e "sample\tn_intersecting_reads" > ${PROJECT}.merged_intersecting_reads.tsv
-for i in ${INTERSECT_FILENAMES[@]}; do echo -e $(echo $i | sed "s/$INTERSECT_SUFFIX//")"\t"$(cat $i); done >> ${PROJECT}.merged_intersecting_reads.tsv
+for i in ${INTERSECT_FILENAMES[@]}; do echo -e $(echo $i | sed "s/.targets_intersections.txt//")"\t"$(cat $i); done >> ${PROJECT}.merged_intersecting_reads.tsv
 rm ${INTERSECT_FILENAMES[@]}
 
-COVERAGE_SUFFIX=".targets_coverage.tsv"
-COVERAGE_FILENAMES=( $(ls *$COVERAGE_SUFFIX) )
+COVERAGE_FILENAMES=( $(ls *.targets_coverage.tsv) )
 for i in ${COVERAGE_FILENAMES[@]}; do
-    SAMPLE=$(echo $i | sed "s/$COVERAGE_SUFFIX//")
+    SAMPLE=$(echo $i | sed "s/.targets_coverage.tsv//")
     cut -f 4,7 $i | sed "s/covered_features/${SAMPLE}_depth/" | \
         sed "s/breadth_coverage_fraction/${SAMPLE}_breadth/" > ${SAMPLE}.temp_coverage.tsv
 done
