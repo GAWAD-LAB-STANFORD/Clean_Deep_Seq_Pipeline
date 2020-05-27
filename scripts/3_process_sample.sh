@@ -59,10 +59,9 @@ gatk CollectHsMetrics -I ${SAMPLE}.bam -O $HS_METRICS -BI $TARGETS_INTERVAL -TI 
 echo "HS metrics calculated"
 echo "### Calculating QC Metrics ### - END: $(date)"
 
-if [ -f ${SAMPLE}.bam ]; then
-    echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
-    rm -r split_aligning_${SAMPLE}
-else
+if [ ! -f ${SAMPLE}.bam ]; then
     echo "Final file ${SAMPLE}.bam not found. Exiting with code 1"
     exit 1
 fi
+rm -r split_aligning_${SAMPLE}
+echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"

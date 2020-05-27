@@ -65,10 +65,9 @@ echo "### Adding characteristics to variants ### - END: $(date)"
 # Rscript ${SCRIPT_DIR}/analyze_variants.R $ANNOTATED_VARIANTS $FILTERED_VARIANTS $FILTERED_VARIANTS_SUMMARIZED
 # echo "### Graphing and analyzing variants ### - END: $(date)"
 
-if [ -f $ANNOTATED_VARIANTS ]; then
-    echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
-    rm $FASTA_QUERY $REF_SEQ $UNANNOTATED_VARIANTS_W_REF $TARGET_BASES $TARGET_BASES_DETAILED ${AV_FILE}*
-else
+if [ ! -f $ANNOTATED_VARIANTS ]; then
     echo "$ANNOTATED_VARIANTS not found. Exiting with code 1"
     exit 1
 fi
+rm $FASTA_QUERY $REF_SEQ $UNANNOTATED_VARIANTS_W_REF $TARGET_BASES $TARGET_BASES_DETAILED ${AV_FILE}*
+echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"

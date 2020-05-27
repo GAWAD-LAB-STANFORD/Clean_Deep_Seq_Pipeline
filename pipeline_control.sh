@@ -129,12 +129,11 @@ echo -e "Reads per align job: $READS_PER_SPLIT\nSplit jobs to run: $JOB_COUNT"
 SPLIT_JOB=$(sbatch --parsable --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
     --array=1-${JOB_COUNT} ${SCRIPT_DIR}/1_split_fastqs.sh \
     $FASTQ_DIR $RESULTS_DIR $R1_SUFFIX $R2_SUFFIX $READS_PER_SPLIT $TOOLS_DIR)
-if [ $(ls -d split_aligning* | wc -l) -eq $JOB_COUNT ]; then
-    rm ${STD_ERR_OUT_DIR}/${SPLIT_JOB}*1_split_fastqs.out ${STD_ERR_OUT_DIR}/${SPLIT_JOB}*1_split_fastqs.err
-else
+if [ $(ls -d split_aligning* | wc -l) -ne $JOB_COUNT ]; then
     echo "$(ls -d split_aligning* | wc -l) split dirs found but expected $JOB_COUNT. Exiting with code 1"
     exit 1
 fi
+rm ${STD_ERR_OUT_DIR}/${SPLIT_JOB}*1_split_fastqs.out ${STD_ERR_OUT_DIR}/${SPLIT_JOB}*1_split_fastqs.err
 echo "### Splitting Fastqs ### - END: $(date)"
 
 
@@ -152,12 +151,11 @@ ALIGNED_BAMS_FOUND=0
 for SAMPLE in ${SAMPLE_ARRAY[@]}; do
     ALIGNED_BAMS_FOUND=$(echo $ALIGNED_BAMS_FOUND $(ls split_aligning_${SAMPLE}/${SAMPLE}_split_[0-9]*.bam | wc -l) | awk '{print $1 + $2 }')
 done
-if [ $ALIGNED_BAMS_FOUND -eq $JOB_COUNT ]; then
-    rm ${STD_ERR_OUT_DIR}/${ALIGN_JOB}*2_align_reads.out ${STD_ERR_OUT_DIR}/${ALIGN_JOB}*2_align_reads.err
-else
+if [ $ALIGNED_BAMS_FOUND -ne $JOB_COUNT ]; then
     echo "$ALIGNED_BAMS_FOUND BAM files found but expected $JOB_COUNT. Exiting with code 1"
     exit 1
 fi
+rm ${STD_ERR_OUT_DIR}/${ALIGN_JOB}*2_align_reads.out ${STD_ERR_OUT_DIR}/${ALIGN_JOB}*2_align_reads.err
 echo "### Aligning Fastqs ### - END: $(date)"
 
 
@@ -241,6 +239,4 @@ sbatch --dependency=afterok:$PHASE1 --wait -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD
     ${SCRIPT_DIR}/4_process_variants.sh \
     $RESULTS_DIR $BED_INTERVAL $PROJECT $SCRIPT_DIR $REFERENCE_DIR $ANNOVAR_DIR
 echo "### Processing variants ### - END: $(date)"
-
-
 echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
