@@ -54,11 +54,11 @@
 Will submit the pipeline_control.sh master script to run the entire pipeline. Why have an additional script instead of just submitting pipeline_control.sh directly? It makes it just a little easier for a novice Slurm user
 
 ### pipeline_control.sh
-- Demultiplexing will be done if specified
-- For each sample, a job will be run to split the fastqs into smaller fastqs of 5 million reads per fastq
+- **0_demultiplexer.sh** - Demultiplexing will be done if specified
+- **1_split_fastqs.sh** - For each sample, a job will be run to split the fastqs into smaller fastqs of 5 million reads per fastq
     - This job will count the reads before trimming, the reads left after trimming, and the reads that were removed after trimming
-- For each split fastq, a job will be run to align the reads of these split fastqs to the human genome
-- For each sample, a job will be run to:
+- **2_align_reads.sh** - For each split fastq, a job will be run to align the reads of these split fastqs to the human genome
+- **3_process_sample.sh** - For each sample, a job will be run to:
     - Combine the aligned BAMs
     - Run the CleanDeepSeq tool on the combined BAM
         - This tool will filter out low quality reads and output high quality filtered bases
@@ -66,7 +66,7 @@ Will submit the pipeline_control.sh master script to run the entire pipeline. Wh
     - Coverage will be calculated using bedtools
     - Intersecting reads will be calculated using bedtools
     - General metrics will be collected using GATK
-- A single job will be submitted to process all the counts files from all the samples produced by the CleanDeepSeq tool
+- **4_process_variants.sh** - A single job will be submitted to process all the counts files from all the samples produced by the CleanDeepSeq tool
     - Bases will be removed if they have less than 3 reads, are outside the targeted gene regions, or if the site has less than 2 reads covering it
     - Reference base will be added
     - Bases that match the reference base will be removed, leaving only variants
