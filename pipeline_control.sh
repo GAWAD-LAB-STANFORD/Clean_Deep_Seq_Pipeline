@@ -59,6 +59,7 @@ while [ "$1" != "" ]; do
     shift
 done
 REFERENCE_DIR="/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38"
+REF_FASTA="${REFERENCE_DIR}/Homo_sapiens_assembly38.fasta"
 SCRIPT_DIR="${PIPELINE_DIR}/scripts"
 CLEAN_DEEP_SEQ_TOOL_DIR="${PIPELINE_DIR}/CleanDeepSeq_Tool"
 ANNOVAR_DIR="/oak/stanford/groups/cgawad/Reference_Files/ANNOVAR"
