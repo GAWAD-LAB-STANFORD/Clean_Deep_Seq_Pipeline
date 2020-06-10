@@ -63,6 +63,7 @@ SCRIPT_DIR="${PIPELINE_DIR}/scripts"
 CLEAN_DEEP_SEQ_TOOL_DIR="${PIPELINE_DIR}/CleanDeepSeq_Tool"
 ANNOVAR_DIR="/oak/stanford/groups/cgawad/Reference_Files/ANNOVAR"
 READS_PER_SPLIT=5000000
+TOOLS_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools"
 
 
 # Ensure variables are set, set undefined variables, and enter results directory
