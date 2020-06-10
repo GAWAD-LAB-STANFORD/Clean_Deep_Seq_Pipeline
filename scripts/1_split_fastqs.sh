@@ -23,8 +23,8 @@ echo "START: $(date)"
 SAMPLE=$(find ${FASTQ_DIR}/ -maxdepth 1 -name "*${R1_SUFFIX}" -exec basename {} \; | \
     grep -v "Undetermined" | sed "s/${R1_SUFFIX}//" | sed -n ${SLURM_ARRAY_TASK_ID}p)
 
-R1_FASTQ="${SAMPLE}${R1_SUFFIX}"
-R2_FASTQ="${SAMPLE}${R2_SUFFIX}"
+R1_FASTQ="${FASTQ_DIR}/${SAMPLE}${R1_SUFFIX}"
+R2_FASTQ="${FASTQ_DIR}/${SAMPLE}${R2_SUFFIX}"
 
 
 SPLIT_DIR="${RESULTS_DIR}/split_aligning_$SAMPLE"
