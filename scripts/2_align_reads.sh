@@ -14,7 +14,7 @@ FASTQ_ARRAY=()
 for SAMPLE in ${SAMPLE_ARRAY[@]}; do
     FASTQ_ARRAY+=( $(ls split_aligning_${SAMPLE}/${SAMPLE}_R1_split_[0-9]*.fastq) )
 done
-FASTQ=${FASTQ_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1))]}
+FASTQ=${FASTQ_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 SPLIT_DIR=$(dirname $FASTQ)
 FASTQ_R1=$(basename $FASTQ)
 FASTQ_R2=$(echo $FASTQ_R1 | sed "s/_R1_split_/_R2_split_/")
