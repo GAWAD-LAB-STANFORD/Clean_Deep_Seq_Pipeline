@@ -70,6 +70,7 @@ if [ $(ls split_aligning_${SAMPLE}/${SAMPLE}_R1_split_[0-9]*.fastq | wc -l) -eq 
     echo "No split fastqs found. Exiting with code 1"
     exit 1
 fi
+rm ${SAMPLE}_trimmomatic_log.txt
 rm ${SAMPLE}_trimmed${R1_SUFFIX} ${SAMPLE}_trimmed${R2_SUFFIX}
 rm ${SAMPLE}_unpaired_trimmed${R1_SUFFIX} ${SAMPLE}_unpaired_trimmed${R2_SUFFIX}
 echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
