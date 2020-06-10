@@ -13,16 +13,15 @@ TARGETS_INTERVAL=$3
 REFERENCE_DIR=$4
 CLEAN_DEEP_SEQ_TOOL_DIR=$5
 PROJECT=$6
+SAMPLE_ARRAY=( $(echo $7 | sed 's/:/ /g') )
+SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 
-echo -e "START: $(date)\nClean Deep Seq Pipeline\nErr out dir: $STD_ERR_OUT_DIR\nFastq dir: $FASTQ_DIR\nResults dir: $RESULTS_DIR\nBed interval: $BED_INTERVAL\nTargets interval: $TARGETS_INTERVAL"
+echo -e "START: $(date)\nClean Deep Seq Pipeline\nSlurm ID: $SLURM_ARRAY_TASK_ID\nSample: $SAMPLE"
+echo "Results dir: $RESULTS_DIR\nBed interval: $BED_INTERVAL\nTargets interval: $TARGETS_INTERVAL"
 cd $RESULTS_DIR
 
 ml perl R/3.6.1
 ml biology bwa bedtools samtools gatk
-
-SAMPLE=$(find ${FASTQ_DIR}/ -maxdepth 1 -name "*${R1_SUFFIX}" -exec basename {} \; | \
-    grep -v "Undetermined" | sed "s/${R1_SUFFIX}//" | sed -n ${SLURM_ARRAY_TASK_ID}p)
-SPLIT_DIR="${RESULTS_DIR}/split_aligning_$SAMPLE"
 
 # File and directory paths (reference files available in /oak/stanford/groups/cgawag/Reference_Files/)
 MIN_VISUAL_COVERAGE=10000
@@ -32,7 +31,7 @@ COVERAGE_OUT="${SAMPLE}.targets_coverage.tsv"
 INTERSECTION_OUT="${SAMPLE}.targets_intersections.txt"
 HS_METRICS="${SAMPLE}.targets_interval_hs_metrics.txt"
 
-echo "Sample: $SAMPLE"
+echo ""
 
 echo "### Combining BAMs ### - START: $(date)"
 BAM_FILENAMES=( $(ls split_aligning_${SAMPLE}/${SAMPLE}_split_[0-9]*.bam) )

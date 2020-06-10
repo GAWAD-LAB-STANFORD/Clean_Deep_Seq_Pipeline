@@ -167,7 +167,7 @@ JOB_COUNT=${#SAMPLE_ARRAY[@]}
 echo "Process sample jobs to run: $JOB_COUNT"
 SAMPLE_JOB=$(sbatch --dependency=afterok:$ALIGN_JOB --parsable --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
     --array=1-${JOB_COUNT} ${SCRIPT_DIR}/3_process_sample.sh \
-    $RESULTS_DIR $BED_INTERVAL $TARGETS_INTERVAL $REFERENCE_DIR $CLEAN_DEEP_SEQ_TOOL_DIR $PROJECT)
+    $RESULTS_DIR $BED_INTERVAL $TARGETS_INTERVAL $REFERENCE_DIR $CLEAN_DEEP_SEQ_TOOL_DIR $PROJECT $SAMPLES_STRING)
 echo "Submitted batch job $SAMPLE_JOB"
 if [ $(ls *.bam | wc -l) -ne $JOB_COUNT ]; then
     echo "$(ls *.bam | wc -l) BAM files found but expected $JOB_COUNT. Exiting with code 1"
