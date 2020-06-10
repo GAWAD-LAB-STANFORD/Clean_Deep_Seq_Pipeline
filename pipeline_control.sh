@@ -233,7 +233,7 @@ echo "### Summarizing metrics ### - END: $(date)"
 
 
 echo "### Processing variants ### - START: $(date)"
-sbatch --dependency=afterok:$PHASE1 --wait -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
+sbatch --dependency=afterok:$SAMPLE_JOB --wait -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
     ${SCRIPT_DIR}/4_process_variants.sh \
     $RESULTS_DIR $BED_INTERVAL $PROJECT $SCRIPT_DIR $REFERENCE_DIR $ANNOVAR_DIR
 echo "### Processing variants ### - END: $(date)"
