@@ -4,7 +4,7 @@ PIPELINE_DIR="$( cd "$( dirname "$0" )" && pwd )"
 HELP="\
 Purpose: \n\t\
     This pipeline is built to call all single nucleotide variants from targeted deep sequencing panel pair-end fastq.gz files using the CleanDeepSeq tool \n\n\
-Required arguments: -i/--bed_interval <arg>, -t/--targets_interval <arg>, -p/--project <arg>, and either -f/--fastq_dir <arg> or -r/--results_dir <arg> \n\
+Required arguments: --panel_bed <arg>, --targets_interval <arg>, -p/--project <arg>, and either -f/--fastq_dir <arg> or -r/--results_dir <arg> \n\
 Optional arguments: -b/--run_dir <arg>, --sample_sheet <arg>, --R1_suffix <arg>, --R2_suffix <arg>, --err_out_dir <arg>, --slurm <arg> \n\
 Defaults: \n\t\
     If no fastq_dir specified, uses results_dir \n\t\
@@ -13,11 +13,11 @@ Defaults: \n\t\
     R1_suffix: _L001_R1_001.fastq.gz or _R1_001.fastq.gz \n\t\
     R2_suffix: _L001_R2_001.fastq.gz or _R1_001.fastq.gz \n\t\
 Run after demultiplexing: \n\t\
-    sh ${PIPELINE_DIR}/submit_all.sh --bed_interval /oak/stanford/groups/cgawad/Reference_Files/xgen-aml-targets_hg38_sorted.bed --targets_interval /oak/stanford/groups/cgawad/Reference_Files/xgen-aml-targets_hg38_sorted.interval_list --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
+    sh ${PIPELINE_DIR}/submit_all.sh --panel_bed /oak/stanford/groups/cgawad/Reference_Files/xgen-aml-targets_hg38_sorted.bed --targets_interval /oak/stanford/groups/cgawad/Reference_Files/xgen-aml-targets_hg38_sorted.interval_list --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
 Run with demultiplexing: \n\t\
-    sh ${PIPELINE_DIR}/submit_all.sh --bed_interval /oak/stanford/groups/cgawad/Reference_Files/xgen-aml-targets_hg38_sorted.bed --targets_interval /oak/stanford/groups/cgawad/Reference_Files/xgen-aml-targets_hg38_sorted.interval_list --run_dir /oak/stanford/groups/cgawad/Illumina_Data/MiniSeq/191126_MN01236_0003_A000H2WWHT --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
+    sh ${PIPELINE_DIR}/submit_all.sh --panel_bed /oak/stanford/groups/cgawad/Reference_Files/xgen-aml-targets_hg38_sorted.bed --targets_interval /oak/stanford/groups/cgawad/Reference_Files/xgen-aml-targets_hg38_sorted.interval_list --run_dir /oak/stanford/groups/cgawad/Illumina_Data/MiniSeq/191126_MN01236_0003_A000H2WWHT --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
 Run with demultiplexing, wait 12 hours before starting, and email notification when analysis begins and ends: \n\t\
-    sh ${PIPELINE_DIR}/submit_all.sh --bed_interval /oak/stanford/groups/cgawad/Reference_Files/xgen-aml-targets_hg38_sorted.bed --targets_interval /oak/stanford/groups/cgawad/Reference_Files/xgen-aml-targets_hg38_sorted.interval_list --run_dir /oak/stanford/groups/cgawad/Illumina_Data/MiniSeq/191126_MN01236_0003_A000H2WWHT --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project --slurm --begin=now+12hours --mail-type=ALL \n\n\
+    sh ${PIPELINE_DIR}/submit_all.sh --panel_bed /oak/stanford/groups/cgawad/Reference_Files/xgen-aml-targets_hg38_sorted.bed --targets_interval /oak/stanford/groups/cgawad/Reference_Files/xgen-aml-targets_hg38_sorted.interval_list --run_dir /oak/stanford/groups/cgawad/Illumina_Data/MiniSeq/191126_MN01236_0003_A000H2WWHT --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project --slurm --begin=now+12hours --mail-type=ALL \n\n\
 For more information, read the README.md"
 
 # Reads in command line option arguments and assigns them to variables
@@ -47,11 +47,11 @@ while [ "$1" != "" ]; do
         -r | --results_dir )        shift
                                     RESULTS_DIR=$1
                                     ;;
-        -i | --bed_interval )       shift
-                                    BED_INTERVAL=$1
+        --panel_bed )               shift
+                                    PANEL_BED=$1
                                     ;;
-        -t | --targets_interval)    shift
-                                    TARGETS_INTERVAL=$1
+        --panel_interval_list )     shift
+                                    PANEL_INTERVAL_LIST=$1
                                     ;;
         -p | --project )            shift
                                     PROJECT=$1
@@ -64,7 +64,7 @@ while [ "$1" != "" ]; do
 done
 
 # Ensure we have the requires variables set and set other variables
-if ([ -z $FASTQ_DIR ] && [ -z $RESULTS_DIR ]) || [ -z $BED_INTERVAL ] || [ -z $PROJECT ] || [ -z $TARGETS_INTERVAL ]; then
+if ([ -z $FASTQ_DIR ] && [ -z $RESULTS_DIR ]) || [ -z $PANEL_BED ] || [ -z $PROJECT ] || [ -z $PANEL_INTERVAL_LIST ]; then
     echo "Variables not supplied correctly. Use -h/--help options for assistance. Exiting with code 1"
     exit 1
 fi
@@ -102,4 +102,4 @@ if [ ! -z $R2_SUFFIX ]; then
     OPTIONS+=( "--R2_suffix $R2_SUFFIX" )
 fi
 
-sbatch ${SLURM_OPTIONS[@]} -J $PROJECT -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out ${PIPELINE_DIR}/pipeline_control.sh --err_out_dir $STD_ERR_OUT_DIR -f $FASTQ_DIR -r $RESULTS_DIR -i $BED_INTERVAL -t $TARGETS_INTERVAL -p $PROJECT -d $PIPELINE_DIR ${OPTIONS[@]}
+sbatch ${SLURM_OPTIONS[@]} -J $PROJECT -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out ${PIPELINE_DIR}/pipeline_control.sh --err_out_dir $STD_ERR_OUT_DIR -f $FASTQ_DIR -r $RESULTS_DIR --panel_bed $PANEL_BED --panel_interval_list $PANEL_INTERVAL_LIST -p $PROJECT -d $PIPELINE_DIR ${OPTIONS[@]}

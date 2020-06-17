@@ -8,13 +8,13 @@
 
 START_TIME=$(date +%s)
 RESULTS_DIR=$1
-BED_INTERVAL=$2
+PANEL_BED=$2
 PROJECT=$3
 SCRIPT_DIR=$4
 REFERENCE_DIR=$5
 ANNOVAR_DIR=$6
 
-echo -e "START: $(date)\nClean Deep Seq Pipeline\nResults dir: $RESULTS_DIR\nBed interval: $BED_INTERVAL"
+echo -e "START: $(date)\nClean Deep Seq Pipeline\nResults dir: $RESULTS_DIR\nPanel bed: $PANEL_BED"
 cd $RESULTS_DIR
 
 ml R/3.6.1 java python/3.6.1 perl
@@ -39,7 +39,7 @@ FILTERED_VARIANTS_SUMMARIZED="${PROJECT}.final_variants_summarized.tsv"
 
 echo "START: $(date)"
 echo "### Processing CleanDeepSeq counts ### - START: $(date)"
-Rscript ${SCRIPT_DIR}/process_cleandeepseq_counts.R $BED_INTERVAL $TARGET_BASES_DETAILED \
+Rscript ${SCRIPT_DIR}/process_cleandeepseq_counts.R $PANEL_BED $TARGET_BASES_DETAILED \
     $TARGET_BASES $FASTA_QUERY $MIN_READS_FOR_BASE_CALL $MIN_COVERAGE
 echo "### Processing CleanDeepSeq counts ### - END: $(date)"
 

@@ -25,11 +25,11 @@
 
 ### submit_all.sh
 - **Run this script in order to run the entire pipeline**
-- Required arguments: -i/--bed_interval, -t/--targets_interval, -p/--project, and either -f/--fastq_dir or -r/--results_dir
+- Required arguments: --panel_bed, --panel_interval_list, -p/--project, and either -f/--fastq_dir or -r/--results_dir
     - Specify where your fastq.gz files are located (or will be put after you opt for the auto-demultiplexing) using *-f* or *--fastq_dir* and/or specify where to output the results using *-r* or *--results_dir*
         - If you do not specify a fastq directory, the program will assume the fastq.gz files are in the results directory you specified, and will end the program if no fastq.gz files are found
         - If you do not specify a results directory, the program will make a new folder with the current date in the name within the fastq directory 
-    - Specify a BED interval file using *-i* or *--bed_interval* as well as a targets interval file using *-t* or *--targets_interval*. Get help making these files in the [resources below](#resources)
+    - Specify a gene panel BED file using *--panel_bed* as well as a gene panel interval list file using *--panel_interval_list*. Get help making these files in the [resources below](#resources)
     - Specify the project name for the final resulting VCF that will be made using *-p* or *--project*
 - Optional arguments: -b/--run_dir, --sample_sheet, --R1_suffix, --R2_suffix, --err_out_dir, --slurm
     - You can have the script demultiplex your BCL files into fastq.gz files by specifying a run folder using *-b* or *--run_dir*. The program will look for a sample sheet called SampleSheet.csv in the first level within the run_dir or you can specify a different sample sheet with *--sample_sheet*. The program will make the fastq directory if it does not exist and tell you the sizes of undeteremined vs fully demultiplexed reads
@@ -78,8 +78,8 @@ Will submit the pipeline_control.sh master script to run the entire pipeline. Wh
 
 ## Resources
 
-### Creating input files: BED interval and targets interval list
-- If targets.bed file (aka BED interval file) is indexed based on
+### Creating input files: gene panel BED and interval list file
+- If targets.bed file (aka gene panel BED file) is indexed based on
     another reference genome
     - Use UCSC genome LifeOver tool to change indexing
         - https://genome.ucsc.edu/cgi-bin/hgLiftOver
@@ -87,7 +87,7 @@ Will submit the pipeline_control.sh master script to run the entire pipeline. Wh
         - differing chromosome lengths during creation of .interval_list file
         - unusually high number of uncovered targets after bedtools coverage analysis
         - .sai file creating errors in indexing when run with mismatching genome or .interval_list during bedtoolscoverage analysis
-- If .interval_list file (aka Targets Interval file) does not exist
+- If .interval_list file (aka gene panel interval list file) does not exist
     - Sort targets.bed file (aka BED Interval file) if needed
 
     ```bash

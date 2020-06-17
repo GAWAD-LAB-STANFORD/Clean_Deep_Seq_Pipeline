@@ -4,7 +4,7 @@ suppressPackageStartupMessages({
 })
 
 args <- commandArgs(trailingOnly = TRUE)
-target_intervals_filename <- args[1]
+panel_bed_filename <- args[1]
 detailed_output_filename <- args[2]
 output_filename <- args[3]
 output_bed <- args[4]
@@ -34,21 +34,21 @@ remove_bases_below_minimum_read_count <- function(cleandeepseq_counts_df, min_re
     }
     return(melted_filtered_df)
 }
-remove_bases_outside_targeted_interval <- function(melted_filtered_df, target_intervals_filename) {
+remove_bases_outside_targeted_interval <- function(melted_filtered_df, panel_bed_filename) {
     counts_gr <- GRanges(
       seqnames = sub("\\..+", "", melted_filtered_df$Chr.Pos),
       ranges = IRanges(start = melted_filtered_df$Pos, end = melted_filtered_df$Pos),
       Chr.Pos = melted_filtered_df$Chr.Pos
     )
-    target_intervals_df <- read.table(target_intervals_filename, sep = "\t", header = FALSE)
-    target_intervals_gr <- GRanges(
-      seqnames = target_intervals_df$V1,
+    panel_bed_df <- read.table(panel_bed_filename, sep = "\t", header = FALSE)
+    panel_bed_gr <- GRanges(
+      seqnames = panel_bed_df$V1,
       ranges = IRanges(
-        start = target_intervals_df$V2 + 1 - 150,
-        end = target_intervals_df$V3 + 150
+        start = panel_bed_df$V2 + 1 - 150,
+        end = panel_bed_df$V3 + 150
       )
     )
-    on_target_granges_inds <- overlapsAny(query = counts_gr, subject = target_intervals_gr, ignore.strand = TRUE, type = "any", minoverlap = 1 )
+    on_target_granges_inds <- overlapsAny(query = counts_gr, subject = panel_bed_gr, ignore.strand = TRUE, type = "any", minoverlap = 1 )
     counts_ontarget_gr <- counts_gr[on_target_granges_inds]
     melted_filtered_on_target_df <- inner_join(melted_filtered_df, data.frame(Chr.Pos = unique(mcols(counts_ontarget_gr)$Chr.Pos), stringsAsFactors = FALSE))
     return(melted_filtered_on_target_df)
@@ -76,7 +76,7 @@ for (i in 1:length(cleandeepseq_filenames)) {
     if (nrow(sample_df) > 0) {
       sample_df <- remove_bases_below_minimum_read_count(sample_df, min_reads_for_base_call)
       cat(sprintf("\t\tRemoved bases below minimum read count\n\tRows remaining: %i\n", nrow(sample_df)))
-      sample_df <- remove_bases_outside_targeted_interval(sample_df, target_intervals_filename)
+      sample_df <- remove_bases_outside_targeted_interval(sample_df, panel_bed_filename)
       cat(sprintf("\t\tRemoved bases outside targeted interval\n\tRows remaining: %i\n", nrow(sample_df)))
       sample_df <- remove_bases_below_coverage_threshold(sample_df, min_cov)
       cat(sprintf("\t\tRemoved bases below coverage threshold\n\tRows remaining: %i\n", nrow(sample_df)))
