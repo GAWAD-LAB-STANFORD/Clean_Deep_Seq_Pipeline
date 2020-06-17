@@ -43,11 +43,11 @@ while [ "$1" != "" ]; do
         -r | --results_dir )        shift
                                     RESULTS_DIR=$1
                                     ;;
-        -i | --bed_interval )       shift
-                                    BED_INTERVAL=$1
+        --panel_bed )               shift
+                                    PANEL_BED=$1
                                     ;;
-        -t | --targets_interval)    shift
-                                    TARGETS_INTERVAL=$1
+        --panel_interval_list )     shift
+                                    PANEL_INTERVAL_LIST=$1
                                     ;;
         -d | --pipeline_dir )       shift
                                     PIPELINE_DIR=$1
@@ -68,11 +68,11 @@ TOOLS_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools"
 
 
 # Ensure variables are set, set undefined variables, and enter results directory
-if [ -z $STD_ERR_OUT_DIR ] || [ -z $FASTQ_DIR ] || [ -z $RESULTS_DIR ] || [ -z $BED_INTERVAL ] || [ -z $TARGETS_INTERVAL ] || [ -z $PROJECT ] || [ -z $PIPELINE_DIR ]; then
+if [ -z $STD_ERR_OUT_DIR ] || [ -z $FASTQ_DIR ] || [ -z $RESULTS_DIR ] || [ -z $PANEL_BED ] || [ -z $PANEL_INTERVAL_LIST ] || [ -z $PROJECT ] || [ -z $PIPELINE_DIR ]; then
     echo "Variables not supplied correctly. Use -h/--help options for assistance. Exiting with code 1"
     exit 1
 fi
-echo -e "START: $(date)\nClean Deep Seq Pipeline\nErr out dir: $STD_ERR_OUT_DIR\nFastq dir: $FASTQ_DIR\nResults dir: $RESULTS_DIR\nBed interval: $BED_INTERVAL\nTargets interval: $TARGETS_INTERVAL\nProject: $PROJECT"
+echo -e "START: $(date)\nClean Deep Seq Pipeline\nErr out dir: $STD_ERR_OUT_DIR\nFastq dir: $FASTQ_DIR\nResults dir: $RESULTS_DIR\nPanel bed: $PANEL_BED\nPanel interval list: $PANEL_INTERVAL_LIST\nProject: $PROJECT"
 cd $RESULTS_DIR
 
 ml R/3.6.1
@@ -122,33 +122,51 @@ else
 fi
 
 
-cut -f 1,2,3 $BED_INTERVAL > ${PROJECT}.temporary_3_column_bed_interval_file
+cut -f 1,2,3 $PANEL_BED > ${PROJECT}.temporary_3_column_bed_interval_file
 
 
 echo "### Splitting Fastqs ### - START: $(date)"
 JOB_COUNT=${#SAMPLE_ARRAY[@]}
 echo -e "Reads per align job: $READS_PER_SPLIT\nSplit jobs to run: $JOB_COUNT"
-SPLIT_JOB=$(sbatch --parsable --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
-    --array=1-${JOB_COUNT} ${SCRIPT_DIR}/1_split_fastqs.sh \
-    $FASTQ_DIR $RESULTS_DIR $R1_SUFFIX $R2_SUFFIX $READS_PER_SPLIT $TOOLS_DIR)
+TEMP_ARRAY_INCREMENT=1000
+TEMP_ARRAY_START=1
+while [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; do
+    TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
+    TEMP_JOB_COUNT=${#TEMP_SAMPLE_ARRAY[@]}
+    echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_SAMPLE_ARRAY[@]} - 1))"
+    TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
+    sbatch --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
+        --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/1_split_fastqs.sh \
+        $FASTQ_DIR $RESULTS_DIR $R1_SUFFIX $R2_SUFFIX $READS_PER_SPLIT $TOOLS_DIR $TEMP_SAMPLES_STRING
+    TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
+done
 if [ $(ls -d split_aligning* | wc -l) -ne $JOB_COUNT ]; then
     echo "$(ls -d split_aligning* | wc -l) split dirs found but expected $JOB_COUNT. Exiting with code 1"
     exit 1
 fi
-rm ${STD_ERR_OUT_DIR}/${SPLIT_JOB}*1_split_fastqs.out ${STD_ERR_OUT_DIR}/${SPLIT_JOB}*1_split_fastqs.err
+rm ${STD_ERR_OUT_DIR}/*1_split_fastqs.out ${STD_ERR_OUT_DIR}/*1_split_fastqs.err
 echo "### Splitting Fastqs ### - END: $(date)"
 
 
 echo "### Aligning Fastqs ### - START: $(date)"
-SAMPLES_STRING=$( IFS=$':'; echo "${SAMPLE_ARRAY[*]}" )
-JOB_COUNT=0
+FASTQ_ARRAY=()
 for SAMPLE in ${SAMPLE_ARRAY[@]}; do
-    JOB_COUNT=$(echo $JOB_COUNT $(ls split_aligning_${SAMPLE}/${SAMPLE}_R1_split_[0-9]*.fastq | wc -l) | awk '{print $1 + $2 }')
+    FASTQ_ARRAY+=( $(ls split_aligning_${SAMPLE}/${SAMPLE}_R1_split_[0-9]*.fastq) )
 done
+JOB_COUNT=${#FASTQ_ARRAY[@]}
 echo -e "Align jobs to run: $JOB_COUNT"
-ALIGN_JOB=$(sbatch --dependency=afterok:$SPLIT_JOB --parsable --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
-    --array=1-$JOB_COUNT ${SCRIPT_DIR}/2_align_reads.sh $RESULTS_DIR $REF_FASTA $SAMPLES_STRING)
-echo "Submitted batch job $ALIGN_JOB"
+TEMP_ARRAY_INCREMENT=1000
+TEMP_ARRAY_START=1
+while [ $TEMP_ARRAY_START -le ${#FASTQ_ARRAY[@]} ]; do
+    TEMP_FASTQ_ARRAY=( ${FASTQ_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
+    TEMP_JOB_COUNT=${#TEMP_FASTQ_ARRAY[@]}
+    echo "Submitting $TEMP_JOB_COUNT jobs for fastqs $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_FASTQ_ARRAY[@]} - 1))"
+    TEMP_FASTQ_STRING=$( IFS=$':'; echo "${TEMP_FASTQ_ARRAY[*]}" )
+    sbatch --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
+        --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_align_reads.sh \
+        $RESULTS_DIR $REF_FASTA $TEMP_FASTQ_STRING
+    TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
+done
 ALIGNED_BAMS_FOUND=0
 for SAMPLE in ${SAMPLE_ARRAY[@]}; do
     ALIGNED_BAMS_FOUND=$(echo $ALIGNED_BAMS_FOUND $(ls split_aligning_${SAMPLE}/${SAMPLE}_split_[0-9]*.bam | wc -l) | awk '{print $1 + $2 }')
@@ -157,18 +175,25 @@ if [ $ALIGNED_BAMS_FOUND -ne $JOB_COUNT ]; then
     echo "$ALIGNED_BAMS_FOUND BAM files found but expected $JOB_COUNT. Exiting with code 1"
     exit 1
 fi
-rm ${STD_ERR_OUT_DIR}/${ALIGN_JOB}*2_align_reads.out ${STD_ERR_OUT_DIR}/${ALIGN_JOB}*2_align_reads.err
+rm ${STD_ERR_OUT_DIR}/*2_align_reads.out ${STD_ERR_OUT_DIR}/*2_align_reads.err
 echo "### Aligning Fastqs ### - END: $(date)"
 
 
 echo "### Processing samples ### - START: $(date)"
-SAMPLES_STRING=$( IFS=$':'; echo "${SAMPLE_ARRAY[*]}" )
 JOB_COUNT=${#SAMPLE_ARRAY[@]}
 echo "Process sample jobs to run: $JOB_COUNT"
-SAMPLE_JOB=$(sbatch --dependency=afterok:$ALIGN_JOB --parsable --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
-    --array=1-${JOB_COUNT} ${SCRIPT_DIR}/3_process_sample.sh \
-    $RESULTS_DIR $BED_INTERVAL $TARGETS_INTERVAL $REFERENCE_DIR $CLEAN_DEEP_SEQ_TOOL_DIR $PROJECT $SAMPLES_STRING)
-echo "Submitted batch job $SAMPLE_JOB"
+TEMP_ARRAY_INCREMENT=1000
+TEMP_ARRAY_START=1
+while [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; do
+    TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
+    TEMP_JOB_COUNT=${#TEMP_SAMPLE_ARRAY[@]}
+    echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_SAMPLE_ARRAY[@]} - 1))"
+    TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
+    sbatch --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
+        --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/3_process_sample.sh \
+        $RESULTS_DIR $PANEL_BED $PANEL_INTERVAL_LIST $REFERENCE_DIR $CLEAN_DEEP_SEQ_TOOL_DIR $PROJECT $TEMP_SAMPLES_STRING
+    TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
+done
 if [ $(ls *.bam | wc -l) -ne $JOB_COUNT ]; then
     echo "$(ls *.bam | wc -l) BAM files found but expected $JOB_COUNT. Exiting with code 1"
     exit 1
@@ -233,8 +258,8 @@ echo "### Summarizing metrics ### - END: $(date)"
 
 
 echo "### Processing variants ### - START: $(date)"
-sbatch --dependency=afterok:$SAMPLE_JOB --wait -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
+sbatch --wait -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
     ${SCRIPT_DIR}/4_process_variants.sh \
-    $RESULTS_DIR $BED_INTERVAL $PROJECT $SCRIPT_DIR $REFERENCE_DIR $ANNOVAR_DIR
+    $RESULTS_DIR $PANEL_BED $PROJECT $SCRIPT_DIR $REFERENCE_DIR $ANNOVAR_DIR
 echo "### Processing variants ### - END: $(date)"
 echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
