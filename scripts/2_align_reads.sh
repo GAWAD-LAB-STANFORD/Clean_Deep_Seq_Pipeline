@@ -21,7 +21,7 @@ SPLIT_NUM=$(echo $R1_FASTQ | sed "s/.*_R1_split_//" | sed "s/.fastq//")
 SAMPLE=$(echo $R1_FASTQ | sed "s/_R1_split_.*//")
 ALIGNED_BAM=$(echo $R1_FASTQ | sed "s/_R1_split_.*/_split_${SPLIT_NUM}.bam/")
 
-echo -e "START: $(date)\nClean Deep Seq Pipeline\nSlurm ID: $SLURM_ARRAY_TASK_ID\nSplit dir: $SPLIT_DIR\nR1 fastq: $R1_FASTQ\nSplit num: $SPLIT_NUM\nSample: $SAMPLE"
+echo -e "START: $(date)\nWGS WES Pipeline\nSlurm ID: $SLURM_ARRAY_TASK_ID\nSplit dir: $SPLIT_DIR\nR1 fastq: $R1_FASTQ\nSplit num: $SPLIT_NUM\nSample: $SAMPLE"
 cd $RESULTS_DIR
 
 ml biology bwa samtools
@@ -36,8 +36,10 @@ if [ $TRIMMOMATIC -eq 1 ]; then
 
     echo "### Trimming fastqs ### - START: $(date)"
     java -jar ${TOOLS_DIR}/Trimmomatic-0.35/trimmomatic-0.35.jar PE -phred33 -trimlog \
-        ${SAMPLE}_${SPLIT_NUM}_trimmomatic_log.txt $UNTRIMMED_R1_FASTQ $UNTRIMMED_R2_FASTQ \
-        $R1_FASTQ $UNPAIRED_R1_FASTQ $R2_FASTQ $UNPAIRED_R2_FASTQ \
+        ${SAMPLE}_${SPLIT_NUM}_trimmomatic_log.txt \
+        ${SPLIT_DIR}/${UNTRIMMED_R1_FASTQ} ${SPLIT_DIR}/${UNTRIMMED_R2_FASTQ} \
+        ${SPLIT_DIR}/${R1_FASTQ} ${SPLIT_DIR}/${UNPAIRED_R1_FASTQ} \
+        ${SPLIT_DIR}/${R2_FASTQ} ${SPLIT_DIR}/${UNPAIRED_R2_FASTQ} \
         ILLUMINACLIP:${TOOLS_DIR}/Trimmomatic-0.35/adapters/TruSeq3-PE-2.fa:2:30:10:2:keepBothReads \
         LEADING:3 TRAILING:3 MINLEN:36
     echo "### Trimming fastqs ### - END: $(date)"
@@ -48,7 +50,7 @@ bwa mem -M $REF_FASTA ${SPLIT_DIR}/${R1_FASTQ} ${SPLIT_DIR}/${R2_FASTQ} | \
 
 if [ $TRIMMOMATIC -eq 1 ]; then
     rm ${SAMPLE}_${SPLIT_NUM}_trimmomatic_log.txt
-    rm $R1_FASTQ $R2_FASTQ
-    rm $UNPAIRED_R1_FASTQ $UNPAIRED_R2_FASTQ
+    rm ${SPLIT_DIR}/${R1_FASTQ} ${SPLIT_DIR}/${R2_FASTQ}
+    rm ${SPLIT_DIR}/${UNPAIRED_R1_FASTQ} ${SPLIT_DIR}/${UNPAIRED_R2_FASTQ}
 fi
 echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
