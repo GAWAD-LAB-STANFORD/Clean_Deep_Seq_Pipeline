@@ -49,10 +49,12 @@ echo "### Running CleanDeepSeq ### - END: $(date)"
 
 echo "### Calculating QC metrics ### - START: $(date)"
 # I don't think -mean from bedtools coverage should be here, I don't think it's supported anymore
+bedtools bamtobed -i ${SAMPLE}.bam | cut -f 1-3 > ${SAMPLE}.bed
+echo "Bam to bed conversion done"
 echo -e "chr\tstart\tend\tcovered_features\tcovered_bases\tbed_length\tbreadth_coverage_fraction" > $COVERAGE_OUT
-bedtools coverage -g $REF_GENOME -sorted -a ${PROJECT}.temporary_3_column_bed_interval_file -b ${SAMPLE}.bam >> $COVERAGE_OUT
+bedtools coverage -g $REF_GENOME -sorted -a ${PROJECT}.temporary_3_column_bed_interval_file -b ${SAMPLE}.bed >> $COVERAGE_OUT
 echo "Coverage calculated"
-bedtools intersect -u -sorted -g $REF_GENOME -a ${SAMPLE}.bam -b $PANEL_BED | samtools sort -n - | cut -f 1 | uniq | wc -l > $INTERSECTION_OUT
+bedtools intersect -u -sorted -g $REF_GENOME -a $PANEL_BED -b ${SAMPLE}.bed | samtools sort -n - | cut -f 1 | uniq | wc -l > $INTERSECTION_OUT
 echo "Intersect calculated"
 gatk CollectHsMetrics -I ${SAMPLE}.bam -O $HS_METRICS -BI $PANEL_INTERVAL_LIST -TI $PANEL_INTERVAL_LIST --VALIDATION_STRINGENCY SILENT
 echo "HS metrics calculated"
@@ -62,5 +64,5 @@ if [ ! -f ${SAMPLE}.bam ]; then
     echo "Final file ${SAMPLE}.bam not found. Exiting with code 1"
     exit 1
 fi
-rm -r split_aligning_${SAMPLE}
+rm -r split_aligning_${SAMPLE} ${SAMPLE}.bed
 echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
