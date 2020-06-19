@@ -31,10 +31,11 @@
         - If you do not specify a results directory, the program will make a new folder with the current date in the name within the fastq directory 
     - Specify a gene panel BED file using *--panel_bed* as well as a gene panel interval list file using *--panel_interval_list*. Get help making these files in the [resources below](#resources)
     - Specify the project name for the final resulting VCF that will be made using *-p* or *--project*
-- Optional arguments: -b/--run_dir, --sample_sheet, --R1_suffix, --R2_suffix, --err_out_dir, --slurm
+- Optional arguments: -b/--run_dir, --sample_sheet, --R1_suffix, --R2_suffix, --err_out_dir, --no_trimming, --slurm
     - You can have the script demultiplex your BCL files into fastq.gz files by specifying a run folder using *-b* or *--run_dir*. The program will look for a sample sheet called SampleSheet.csv in the first level within the run_dir or you can specify a different sample sheet with *--sample_sheet*. The program will make the fastq directory if it does not exist and tell you the sizes of undeteremined vs fully demultiplexed reads
     - If your read 1 and read 2 fastq.gz files differentiate themselves by some pattern other than _L001_R1_001.fastq.gz and _L001_R2_001.fastq.gz or _R1_001.fastq.gz and _R2_001.fastq.gz, use *--R1_suffix* and *--R2_suffix* options to let the pipeline know
     - You can specify a directory to output the standard error and out print statements of all jobs to using *--err_out_dir*
+    - If you don't want trimmomatic to run, add the *--no_trimming* option
     - Besides the already implemented job name and standard error and output print statements, you can specify additional slurm commands for the pipeline job following the use of the *--slurm* option. If you use this option, **make sure it is the last one you use**
         - A useful example would be setting a future time to run the job and asking for email notifications like so:
 

@@ -5,7 +5,7 @@ HELP="\
 Purpose: \n\t\
     This pipeline is built to call all single nucleotide variants from targeted deep sequencing panel pair-end fastq.gz files using the CleanDeepSeq tool \n\n\
 Required arguments: --panel_bed <arg>, --targets_interval <arg>, -p/--project <arg>, and either -f/--fastq_dir <arg> or -r/--results_dir <arg> \n\
-Optional arguments: -b/--run_dir <arg>, --sample_sheet <arg>, --R1_suffix <arg>, --R2_suffix <arg>, --err_out_dir <arg>, --slurm <arg> \n\
+Optional arguments: -b/--run_dir <arg>, --sample_sheet <arg>, --R1_suffix <arg>, --R2_suffix <arg>, --err_out_dir <arg>, --no_trimming, --slurm <arg> \n\
 Defaults: \n\t\
     If no fastq_dir specified, uses results_dir \n\t\
     If no results_dir specified, makes new directory in fastq_dir \n\t\
@@ -21,6 +21,7 @@ Run with demultiplexing, wait 12 hours before starting, and email notification w
 For more information, read the README.md"
 
 # Reads in command line option arguments and assigns them to variables
+TRIMMOMATIC=1
 while [ "$1" != "" ]; do
     case $1 in
         -h | --help )               echo -e $HELP
@@ -52,6 +53,8 @@ while [ "$1" != "" ]; do
                                     ;;
         --panel_interval_list )     shift
                                     PANEL_INTERVAL_LIST=$1
+                                    ;;
+        --no_trimming )             TRIMMOMATIC=0
                                     ;;
         -p | --project )            shift
                                     PROJECT=$1
@@ -100,6 +103,9 @@ if [ ! -z $R1_SUFFIX ]; then
 fi
 if [ ! -z $R2_SUFFIX ]; then
     OPTIONS+=( "--R2_suffix $R2_SUFFIX" )
+fi
+if [ $TRIMMOMATIC -eq 0 ]; then
+    OPTIONS+=( "--no_trimming" )
 fi
 
 sbatch ${SLURM_OPTIONS[@]} -J $PROJECT -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out ${PIPELINE_DIR}/pipeline_control.sh --err_out_dir $STD_ERR_OUT_DIR -f $FASTQ_DIR -r $RESULTS_DIR --panel_bed $PANEL_BED --panel_interval_list $PANEL_INTERVAL_LIST -p $PROJECT -d $PIPELINE_DIR ${OPTIONS[@]}

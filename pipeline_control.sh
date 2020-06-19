@@ -17,6 +17,7 @@ For more information, read the README.md"
 PIPELINE_DIR=
 
 # Reads in command line option arguments and assigns them to variables
+TRIMMOMATIC=1
 while [ "$1" != "" ]; do
     case $1 in
         -h | --help )               echo -e $HELP
@@ -49,6 +50,8 @@ while [ "$1" != "" ]; do
         --panel_interval_list )     shift
                                     PANEL_INTERVAL_LIST=$1
                                     ;;
+        --no_trimming )             TRIMMOMATIC=0
+                                    ;;
         -d | --pipeline_dir )       shift
                                     PIPELINE_DIR=$1
                                     ;;
@@ -74,6 +77,9 @@ if [ -z $STD_ERR_OUT_DIR ] || [ -z $FASTQ_DIR ] || [ -z $RESULTS_DIR ] || [ -z $
 fi
 echo -e "START: $(date)\nClean Deep Seq Pipeline\nErr out dir: $STD_ERR_OUT_DIR\nFastq dir: $FASTQ_DIR\nResults dir: $RESULTS_DIR\nPanel bed: $PANEL_BED\nPanel interval list: $PANEL_INTERVAL_LIST\nProject: $PROJECT"
 cd $RESULTS_DIR
+if [ $TRIMMOMATIC -eq 0 ]; then
+    echo "No trimming specified - will not run trimmomatic"
+fi
 
 ml R/3.6.1
 
@@ -137,7 +143,7 @@ while [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; do
     TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
     sbatch --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
         --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/1_split_fastqs.sh \
-        $FASTQ_DIR $RESULTS_DIR $R1_SUFFIX $R2_SUFFIX $READS_PER_SPLIT $TOOLS_DIR $TEMP_SAMPLES_STRING
+        $FASTQ_DIR $RESULTS_DIR $R1_SUFFIX $R2_SUFFIX $READS_PER_SPLIT $TEMP_SAMPLES_STRING
     TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
 done
 if [ $(ls -d split_aligning* | wc -l) -ne $JOB_COUNT ]; then
@@ -164,7 +170,7 @@ while [ $TEMP_ARRAY_START -le ${#FASTQ_ARRAY[@]} ]; do
     TEMP_FASTQ_STRING=$( IFS=$':'; echo "${TEMP_FASTQ_ARRAY[*]}" )
     sbatch --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
         --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_align_reads.sh \
-        $RESULTS_DIR $REF_FASTA $TEMP_FASTQ_STRING
+        $RESULTS_DIR $REF_FASTA $TOOLS_DIR $TRIMMOMATIC $TEMP_FASTQ_STRING
     TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
 done
 ALIGNED_BAMS_FOUND=0
