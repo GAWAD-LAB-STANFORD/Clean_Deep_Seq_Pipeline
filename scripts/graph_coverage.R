@@ -1,6 +1,5 @@
 suppressPackageStartupMessages({
   library(tidyverse)
-  library(reshape2)
 })
 
 args <- commandArgs(trailingOnly = TRUE)
@@ -10,7 +9,7 @@ suffix <- args[3]
 
 # Format prefix and suffix ------------------------------------------------------
 if (is.na(prefix)) {
-  suffix <- ""
+  prefix <- ""
 } else {
   prefix <- sprintf("%s.", prefix)
 }
@@ -38,39 +37,34 @@ summarize_stats <- function(data) {
   data <- left_join(data, medians, by = "sample")
   return(data)
 }
+ggplot_theme <- theme(axis.line.y = element_line(size=.1,color = "black"), axis.line.x = element_line(size=.1,color = "black"),
+                      axis.text.x = element_text(angle = 45, hjust = 1, size=10, lineheight=0.2, color="black"),
+                      panel.grid.major = element_line(color = "black"), panel.background = element_rect(fill="white"),
+                      panel.grid.major.x = element_line(size=.1,color = "black"), panel.grid.major.y = element_line(size=.1,color = "black"), 
+                      plot.title = element_text(size=15), legend.position = "none",)
 
 # Coverage plotting functions ------------------------------------------------------
 coverage_scatter <- function(data, prefix, suffix) {
-  plot1 <- ggplot(data, aes(x=depth, y=breadth)) + ggtitle("Coverage Scatter") +
-    geom_point() + facet_wrap(~ sample) + #geom_smooth(method=lm, linetype="dashed",color="darkred") +
-    scale_y_continuous(expand = c(0, 0)) + #, limits = c(0, 1)) +#geom_text(label=data$chr) +
-    theme(axis.line.y = element_line(size=.1,color = "black"), axis.text.x = element_text(angle = 45, hjust = 1, size=10, lineheight=0.2, color="black"),
-          panel.grid.major = element_line(color = "black"), legend.position = "none",#legend.text=element_text(size=15), 
-          panel.background = element_rect(fill="white"), panel.grid.major.x = element_blank() , 
-          panel.grid.major.y = element_line( size=.1, color="black" ), plot.title = element_text(size=20))
+  plot1 <- ggplot(data, aes(depth, breadth, color = chr)) + ggtitle("Coverage Scatter") +
+    geom_point() + facet_wrap(~ sample) + ggplot_theme +
+    scale_y_continuous(expand = c(0, 0)) + scale_x_continuous(expand = c(0, 0)) +
+    geom_text(label = data$chr, size = 2.5, hjust = 0, vjust = 2)
   ggsave(sprintf("%sfig_coverage_scatter%s.pdf", prefix, suffix), plot = plot1, width = 11, height = 8.5)
 }
 coverage_depth_density <- function(data, prefix, suffix) {
-  plot1 <- ggplot(data, aes(x=depth)) + ggtitle("Depth of Coverage - medians labeled") +#ggtitle(sprintf("Depth of Coverage - Median depth: %s", median(data$depth))) + 
-    geom_density(aes(x=depth, group=sample, fill=sample), adjust=2, alpha=0.5) +
-    facet_wrap(~ sample) + geom_vline(aes(xintercept=sample_median_depth, color=sample), linetype="dashed") +
-    scale_x_continuous(expand = c(0, 0)) + geom_text(aes(x = -Inf, y = -Inf, label = sprintf("%s",sample_median_depth)), hjust = -0.1, vjust = -1) +
-    theme(axis.line.y = element_line(size=.1,color = "black"), axis.text.x = element_text(angle = 45, hjust = 1, size=10, lineheight=0.2, color="black"),
-          panel.grid.major = element_line(color = "black"), legend.position = "none",#legend.text=element_text(size=15), 
-          panel.background = element_rect(fill="white"), panel.grid.major.x = element_blank() , 
-          panel.grid.major.y = element_line( size=.1, color="black" ), plot.title = element_text(size=20))
+  plot1 <- ggplot(data, aes(depth)) + ggtitle("Depth of Coverage - medians labeled") + 
+    geom_density(aes(depth, group = sample, fill = sample), adjust = 2, alpha = 0.5) + ggplot_theme +
+    facet_wrap(~ sample) + geom_vline(aes(xintercept = sample_median_depth, color = sample), linetype = "dashed") +
+    scale_x_continuous(expand = c(0, 0)) + geom_text(aes(x = -Inf, y = -Inf, label = sprintf("%s",sample_median_depth)), hjust = -0.1, vjust = -1) 
+  plot1
   ggsave(sprintf("%sfig_coverage_depth_density%s.pdf", prefix, suffix), plot = plot1, width = 11, height = 8.5)
 }
 coverage_breadth_density <- function(data, prefix, suffix) {
-  plot1 <- ggplot(data, aes(x=breadth)) + ggtitle("Breadth of Coverage - medians labeled") +#ggtitle(sprintf("Breadth of Coverage - Median fraction: %s", median(data$breadth))) + 
-    geom_density(aes(x=breadth, group=sample, fill=sample), adjust=2, alpha=0.5) +
+  plot1 <- ggplot(data, aes(breadth)) + ggtitle("Breadth of Coverage - medians labeled") + 
+    geom_density(aes(breadth, group = sample, fill = sample), adjust = 2, alpha = 0.5) + ggplot_theme +
     facet_wrap(~ sample) + geom_vline(aes(xintercept=sample_median_breadth, color=sample), linetype="dashed") +
     scale_x_continuous(expand = c(0, 0), limits = c(0, 1), breaks = c(0.25, 0.5, 0.75, 1.0)) +
-    geom_text(aes(x = -Inf, y = -Inf, label = sprintf("%s",sample_median_breadth)), hjust = -0.1, vjust = -1) +
-    theme(axis.line.y = element_line(size=.1,color = "black"), axis.text.x = element_text(angle = 45, hjust = 1, size=10, lineheight=0.2, color="black"),
-          panel.grid.major = element_line(color = "black"), legend.position = "none",#legend.text=element_text(size=15), 
-          panel.background = element_rect(fill="white"), panel.grid.major.x = element_blank() , 
-          panel.grid.major.y = element_line( size=.1, color="black" ), plot.title = element_text(size=20))
+    geom_text(aes(x = -Inf, y = -Inf, label = sprintf("%s",sample_median_breadth)), hjust = -0.1, vjust = -1)
   ggsave(sprintf("%sfig_coverage_breadth_density%s.pdf", prefix, suffix), plot = plot1, width = 11, height = 8.5)
 }
 
@@ -78,7 +72,7 @@ coverage_breadth_density <- function(data, prefix, suffix) {
 if (file.exists(input_filename)) {
   df <- read.table(input_filename, sep = "\t", header = TRUE, stringsAsFactors = FALSE, fill = TRUE)
   df <- df %>%
-    melt(id.vars = c("chr", "start", "end", "bed_length")) %>%
+    gather(key = "variable", value = "value", -chr, -start, -end, -bed_length) %>%
     mutate(sample = ifelse(str_detect(variable, "_depth"), gsub("_depth", "", variable), gsub("_breadth", "", variable))) %>%
     mutate(variable = ifelse(str_detect(variable, "_depth"), "depth", "breadth")) %>%
     pivot_wider(names_from = variable, values_from = value) %>%
