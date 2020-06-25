@@ -52,9 +52,9 @@ python3 ${SCRIPT_DIR}/create_avinput_from_filtered_cleandeepseq.py $REF_SEQ $TAR
 echo "### Merging cleandeepseq and reference bases, removing reference matching base calls, and formating for avinput ### - END: $(date)"
 
 echo "### Annotating the avinput files ### - START: $(date)"
-perl ${ANNOVAR_DIR}/table_annovar.pl $AV_FILE -vcfinput -operation g,f,f,f,f,f \
+perl ${ANNOVAR_DIR}/table_annovar.pl $AV_FILE -vcfinput -operation g,f,f,f,f,f,f \
         ${ANNOVAR_DIR}/humandb -buildver hg38 -nastring . -remove -otherinfo \
-        -protocol refGene,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad30_genome
+        -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad30_genome
 echo "### Annotating the avinput files ### - END: $(date)"
 
 echo "### Adding characteristics to variants ### - START: $(date)"
