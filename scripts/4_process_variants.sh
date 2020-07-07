@@ -54,7 +54,7 @@ echo "### Merging cleandeepseq and reference bases, removing reference matching 
 echo "### Annotating the avinput files ### - START: $(date)"
 perl ${ANNOVAR_DIR}/table_annovar.pl $AV_FILE -vcfinput -operation g,f,f,f,f,f,f \
         ${ANNOVAR_DIR}/humandb -buildver hg38 -nastring . -remove -otherinfo \
-        -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad30_genome
+        -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
 echo "### Annotating the avinput files ### - END: $(date)"
 
 echo "### Adding characteristics to variants ### - START: $(date)"
