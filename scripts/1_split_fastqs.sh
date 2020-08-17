@@ -44,8 +44,8 @@ if [ ! -d $SPLIT_DIR ]; then
     echo "Made directory to split fastqs: $SPLIT_DIR"
 fi
 LINES_PER_SPLIT=$(($READS_PER_SPLIT * 4))
-zcat ${SAMPLE}_trimmed${R1_SUFFIX} | split --suffix-length=3 --numeric-suffixes=1 -l $LINES_PER_SPLIT - ${SPLIT_DIR}/${SAMPLE}_R1_split_
-zcat ${SAMPLE}_trimmed${R2_SUFFIX} | split --suffix-length=3 --numeric-suffixes=1 -l $LINES_PER_SPLIT - ${SPLIT_DIR}/${SAMPLE}_R2_split_
+zcat $R1_FASTQ | split --suffix-length=3 --numeric-suffixes=1 -l $LINES_PER_SPLIT - ${SPLIT_DIR}/${SAMPLE}_R1_split_
+zcat $R2_FASTQ | split --suffix-length=3 --numeric-suffixes=1 -l $LINES_PER_SPLIT - ${SPLIT_DIR}/${SAMPLE}_R2_split_
 for file in ${SPLIT_DIR}/${SAMPLE}_R1_split_*; do 
     mv $file ${file}.fastq; 
 done
