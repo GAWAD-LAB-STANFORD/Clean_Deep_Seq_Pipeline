@@ -8,8 +8,8 @@
 
 START_TIME=$(date +%s)
 RESULTS_DIR=$1
-PANEL_BED=$2
-PANEL_INTERVAL_LIST=$3
+TARGETS_BED=$2
+INTERVAL_LIST=$3
 REFERENCE_DIR=$4
 CLEAN_DEEP_SEQ_TOOL_DIR=$5
 PROJECT=$6
@@ -17,7 +17,7 @@ SAMPLE_ARRAY=( $(echo $7 | sed 's/:/ /g') )
 SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 
 echo -e "START: $(date)\nClean Deep Seq Pipeline\nSlurm ID: $SLURM_ARRAY_TASK_ID\nSample: $SAMPLE"
-echo "Results dir: $RESULTS_DIR\nPanel bed: $PANEL_BED\nPanel interval list: $PANEL_INTERVAL_LIST"
+echo "Results dir: $RESULTS_DIR\nTargets bed: $TARGETS_BED\nInterval list: $INTERVAL_LIST"
 cd $RESULTS_DIR
 
 ml perl R/3.6.1
@@ -54,9 +54,9 @@ echo "Bam to bed conversion done"
 echo -e "chr\tstart\tend\tcovered_features\tcovered_bases\tbed_length\tbreadth_coverage_fraction" > $COVERAGE_OUT
 bedtools coverage -g $REF_GENOME -sorted -a ${PROJECT}.temporary_3_column_bed_interval_file -b ${SAMPLE}.bed >> $COVERAGE_OUT
 echo "Coverage calculated"
-bedtools intersect -u -sorted -g $REF_GENOME -a $PANEL_BED -b ${SAMPLE}.bed | samtools sort -n - | cut -f 1 | uniq | wc -l > $INTERSECTION_OUT
+bedtools intersect -u -sorted -g $REF_GENOME -a $TARGETS_BED -b ${SAMPLE}.bed | samtools sort -n - | cut -f 1 | uniq | wc -l > $INTERSECTION_OUT
 echo "Intersect calculated"
-gatk CollectHsMetrics -I ${SAMPLE}.bam -O $HS_METRICS -BI $PANEL_INTERVAL_LIST -TI $PANEL_INTERVAL_LIST --VALIDATION_STRINGENCY SILENT
+gatk CollectHsMetrics -I ${SAMPLE}.bam -O $HS_METRICS -BI $INTERVAL_LIST -TI $INTERVAL_LIST --VALIDATION_STRINGENCY SILENT
 echo "HS metrics calculated"
 echo "### Calculating QC Metrics ### - END: $(date)"
 

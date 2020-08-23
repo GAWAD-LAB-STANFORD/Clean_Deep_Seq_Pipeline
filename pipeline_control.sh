@@ -18,6 +18,8 @@ PIPELINE_DIR=
 
 # Reads in command line option arguments and assigns them to variables
 TRIMMOMATIC=1
+PANEL_BED="0"
+PANEL_INTERVAL_LIST="0"
 while [ "$1" != "" ]; do
     case $1 in
         -h | --help )               echo -e $HELP
@@ -62,6 +64,8 @@ while [ "$1" != "" ]; do
     shift
 done
 REFERENCE_DIR="/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38"
+EXOME_TARGETS_INTERVAL_LIST="${REFERENCE_DIR}/xgen-exome-research-panel-targets_grch38_5col.interval_list"
+EXOME_TARGETS_BED="${REFERENCE_DIR}/xgen-exome-research-panel-targets_grch38_3col.bed"
 REF_FASTA="${REFERENCE_DIR}/Homo_sapiens_assembly38.fasta"
 SCRIPT_DIR="${PIPELINE_DIR}/scripts"
 CLEAN_DEEP_SEQ_TOOL_DIR="${PIPELINE_DIR}/CleanDeepSeq_Tool"
@@ -71,14 +75,24 @@ TOOLS_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools"
 
 
 # Ensure variables are set, set undefined variables, and enter results directory
-if [ -z $STD_ERR_OUT_DIR ] || [ -z $FASTQ_DIR ] || [ -z $RESULTS_DIR ] || [ -z $PANEL_BED ] || [ -z $PANEL_INTERVAL_LIST ] || [ -z $PROJECT ] || [ -z $PIPELINE_DIR ]; then
+if [ -z $STD_ERR_OUT_DIR ] || [ -z $FASTQ_DIR ] || [ -z $RESULTS_DIR ] || [ -z $PROJECT ] || [ -z $PIPELINE_DIR ]; then
     echo "Variables not supplied correctly. Use -h/--help options for assistance. Exiting with code 1"
     exit 1
 fi
-echo -e "START: $(date)\nClean Deep Seq Pipeline\nErr out dir: $STD_ERR_OUT_DIR\nFastq dir: $FASTQ_DIR\nResults dir: $RESULTS_DIR\nPanel bed: $PANEL_BED\nPanel interval list: $PANEL_INTERVAL_LIST\nProject: $PROJECT"
+echo -e "START: $(date)\nClean Deep Seq Pipeline\nErr out dir: $STD_ERR_OUT_DIR\nFastq dir: $FASTQ_DIR\nResults dir: $RESULTS_DIR\nProject: $PROJECT"
 cd $RESULTS_DIR
 if [ $TRIMMOMATIC -eq 0 ]; then
     echo "No trimming specified - will not run trimmomatic"
+fi
+if [ "$PANEL_BED" != "0" ] && [ "$PANEL_INTERVAL_LIST" != "0" ]; then
+    echo -e "Running with custom gene panel\nPanel bed: $PANEL_BED\nPanel interval list: $PANEL_INTERVAL_LIST"
+    cut -f 1,2,3 $PANEL_BED > ${PROJECT}.temporary_3_column_bed_interval_file
+    TARGETS_BED=${PROJECT}.temporary_3_column_bed_interval_file
+    INTERVAL_LIST=$PANEL_INTERVAL_LIST
+else
+    echo "Running in Exome mode"
+    TARGETS_BED=$EXOME_TARGETS_BED
+    INTERVAL_LIST=$EXOME_INTERVAL_LIST
 fi
 
 ml R/3.6.1
@@ -126,9 +140,6 @@ if [ ${#SAMPLE_ARRAY[@]} -eq 0 ]; then
 else
     echo -e "Number of samples: ${#SAMPLE_ARRAY[@]}\nSamples: ${SAMPLE_ARRAY[@]}"
 fi
-
-
-cut -f 1,2,3 $PANEL_BED > ${PROJECT}.temporary_3_column_bed_interval_file
 
 
 echo "### Splitting Fastqs ### - START: $(date)"
@@ -197,7 +208,7 @@ while [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; do
     TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
     sbatch --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
         --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/3_process_sample.sh \
-        $RESULTS_DIR $PANEL_BED $PANEL_INTERVAL_LIST $REFERENCE_DIR $CLEAN_DEEP_SEQ_TOOL_DIR $PROJECT $TEMP_SAMPLES_STRING
+        $RESULTS_DIR $TARGETS_BED $INTERVAL_LIST $REFERENCE_DIR $CLEAN_DEEP_SEQ_TOOL_DIR $PROJECT $TEMP_SAMPLES_STRING
     TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
 done
 if [ $(ls *.bam | wc -l) -ne $JOB_COUNT ]; then
@@ -259,13 +270,17 @@ cut -f 1,2,3,6 ${COVERAGE_FILENAMES[0]} | paste - ${TEMP_COVERAGE_FILENAMES[@]} 
 rm ${COVERAGE_FILENAMES[@]} ${TEMP_COVERAGE_FILENAMES[@]}
 
 Rscript ${SCRIPT_DIR}/graph_coverage.R ${PROJECT}.merged_coverage.tsv $PROJECT
-rm ${PROJECT}.temporary_3_column_bed_interval_file
 echo "### Summarizing metrics ### - END: $(date)"
 
 
 echo "### Processing variants ### - START: $(date)"
 sbatch --wait -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
     ${SCRIPT_DIR}/4_process_variants.sh \
-    $RESULTS_DIR $PANEL_BED $PROJECT $SCRIPT_DIR $REFERENCE_DIR $ANNOVAR_DIR
+    $RESULTS_DIR $TARGETS_BED $PROJECT $SCRIPT_DIR $REFERENCE_DIR $ANNOVAR_DIR
 echo "### Processing variants ### - END: $(date)"
+
+
+if [ "$PANEL_BED" != "0" ] && [ "$PANEL_INTERVAL_LIST" != "0" ]; then
+    rm ${PROJECT}.temporary_3_column_bed_interval_file
+fi
 echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
