@@ -18,7 +18,7 @@ SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 echo -e "START: $(date)\nClean Deep Seq Pipeline\nSlurm ID: $SLURM_ARRAY_TASK_ID\nFastq dir: $FASTQ_DIR\nResults dir: $RESULTS_DIR"
 cd $RESULTS_DIR
 
-ml R/3.6.1 java gsl python/3.6.1 perl
+ml R/4.0.2 java gsl python/3.6.1 perl
 
 echo "START: $(date)"
 

@@ -95,7 +95,7 @@ else
     INTERVAL_LIST=$EXOME_INTERVAL_LIST
 fi
 
-ml R/3.6.1
+ml R/4.0.2
 
 
 # Demultiplexing option
