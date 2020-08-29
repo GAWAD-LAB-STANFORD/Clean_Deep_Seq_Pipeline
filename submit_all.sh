@@ -66,11 +66,11 @@ while [ "$1" != "" ]; do
                                     ;;
         --only_call_variants )      ONLY_CALL_VARIANTS=1
                                     ;;
-        --slurm )                   shift
-                                    SLURM_OPTIONS=${@:1}
-                                    ;;
         --bam_suffix )              shift
                                     BAM_SUFFIX=$1
+                                    ;;
+        --slurm )                   shift
+                                    SLURM_OPTIONS=${@:1}
                                     ;;
     esac
     shift
