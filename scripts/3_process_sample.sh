@@ -19,7 +19,7 @@ SAMPLE_ARRAY=( $(echo $9 | sed 's/:/ /g') )
 SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 
 echo -e "START: $(date)\nClean Deep Seq Pipeline\nSlurm ID: $SLURM_ARRAY_TASK_ID\nSample: $SAMPLE"
-echo "Results dir: $RESULTS_DIR\nTargets bed: $TARGETS_BED\nInterval list: $INTERVAL_LIST"
+echo -e "Results dir: $RESULTS_DIR\nTargets bed: $TARGETS_BED\nInterval list: $INTERVAL_LIST"
 cd $RESULTS_DIR
 
 ml perl R/4.0.2
