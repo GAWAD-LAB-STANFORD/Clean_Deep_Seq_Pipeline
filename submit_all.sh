@@ -5,13 +5,15 @@ HELP="\
 Purpose: \n\t\
     This pipeline is built to call all single nucleotide variants from targeted deep sequencing panel pair-end fastq.gz files using the CleanDeepSeq tool \n\n\
 Required arguments: -p/--project <arg>, and either -f/--fastq_dir <arg> or -r/--results_dir <arg> \n\
-Optional arguments: -b/--run_dir <arg>, --sample_sheet <arg>, --R1_suffix <arg>, --R2_suffix <arg>, --err_out_dir <arg>, --no_trimming, --panel_bed <arg>, --panel_interval_list <arg>, --slurm <arg> \n\
+Optional arguments: -b/--run_dir <arg>, --sample_sheet <arg>, --R1_suffix <arg>, --R2_suffix <arg>, --err_out_dir <arg>, --no_trimming, --panel_bed <arg>, --panel_interval_list <arg>, --only_call_variants, --bam_suffix <arg>, --slurm <arg> \n\
 Defaults: \n\t\
     If no fastq_dir specified, uses results_dir \n\t\
     If no results_dir specified, makes new directory in fastq_dir \n\t\
     sample_sheet: SampleSheet.csv \n\t\
     R1_suffix: _L001_R1_001.fastq.gz or _R1_001.fastq.gz \n\t\
     R2_suffix: _L001_R2_001.fastq.gz or _R1_001.fastq.gz \n\t\
+    Bam suffix: .bam \n\t\t\
+        only changeable when running with --only_call_variants \n\n\
 Run after demultiplexing: \n\t\
     sh ${PIPELINE_DIR}/submit_all.sh --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
 Run after demultiplexing with custom gene panel: \n\t\
@@ -24,6 +26,7 @@ For more information, read the README.md"
 
 # Reads in command line option arguments and assigns them to variables
 TRIMMOMATIC=1
+ONLY_CALL_VARIANTS=0
 while [ "$1" != "" ]; do
     case $1 in
         -h | --help )               echo -e $HELP
@@ -61,8 +64,13 @@ while [ "$1" != "" ]; do
         -p | --project )            shift
                                     PROJECT=$1
                                     ;;
+        --only_call_variants )      ONLY_CALL_VARIANTS=1
+                                    ;;
         --slurm )                   shift
                                     SLURM_OPTIONS=${@:1}
+                                    ;;
+        --bam_suffix )              shift
+                                    BAM_SUFFIX=$1
                                     ;;
     esac
     shift
@@ -108,6 +116,12 @@ if [ ! -z $R2_SUFFIX ]; then
 fi
 if [ $TRIMMOMATIC -eq 0 ]; then
     OPTIONS+=( "--no_trimming" )
+fi
+if [ $ONLY_CALL_VARIANTS -eq 1 ]; then
+    OPTIONS+=( "--only_call_variants" )
+fi
+if [ ! -z $BAM_SUFFIX ]; then
+    OPTIONS+=( "--bam_suffix $BAM_SUFFIX" )
 fi
 if [ ! -z $PANEL_BED ] && [ ! -z $PANEL_INTERVAL_LIST ]; then
     OPTIONS+=( "--panel_bed $PANEL_BED --panel_interval_list $PANEL_INTERVAL_LIST" )

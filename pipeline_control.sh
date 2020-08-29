@@ -20,6 +20,7 @@ PIPELINE_DIR=
 TRIMMOMATIC=1
 PANEL_BED="0"
 PANEL_INTERVAL_LIST="0"
+ONLY_CALL_VARIANTS=0
 while [ "$1" != "" ]; do
     case $1 in
         -h | --help )               echo -e $HELP
@@ -60,6 +61,11 @@ while [ "$1" != "" ]; do
         -p | --project )            shift
                                     PROJECT=$1
                                     ;;
+        --only_call_variants )      ONLY_CALL_VARIANTS=1
+                                    ;;
+        --bam_suffix )              shift
+                                    BAM_SUFFIX=$1
+                                    ;;
     esac
     shift
 done
@@ -94,109 +100,124 @@ else
     TARGETS_BED=$EXOME_TARGETS_BED
     INTERVAL_LIST=$EXOME_INTERVAL_LIST
 fi
+if [ $ONLY_CALL_VARIANTS -eq 1 ]; then
+    echo "Instructed to only call variants from BAMs in $RESULTS_DIR and skip fastq processing"
+    echo "Bam suffix: $BAM_SUFFIX"
+else
+    echo "Fastq dir: $FASTQ_DIR"
+    BAM_SUFFIX=".bam"
+fi
+
 
 ml R/4.0.2
 
 
+if [ $ONLY_CALL_VARIANTS -eq 0 ]; then
 # Demultiplexing option
-if [ ! -z $RUN_DIR ]; then
-    echo "### Demultiplexing ### - START: $(date)"
-    if [ -z $SAMPLE_SHEET ]; then
-        SAMPLE_SHEET="${RUN_DIR}/SampleSheet.csv"
+    if [ ! -z $RUN_DIR ]; then
+        echo "### Demultiplexing ### - START: $(date)"
+        if [ -z $SAMPLE_SHEET ]; then
+            SAMPLE_SHEET="${RUN_DIR}/SampleSheet.csv"
+        fi
+        if [ ! -f $SAMPLE_SHEET ]; then
+            echo "Sample sheet $SAMPLE_SHEET not found. Exiting with code 1"
+            exit 1
+        fi
+        echo -e "Run dir: $RUN_DIR\nSample sheet: $SAMPLE_SHEET"
+        sbatch --wait -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
+            ${SCRIPT_DIR}/0_demultiplexer.sh --run_dir $RUN_DIR --sample_sheet $SAMPLE_SHEET --fastq_dir $FASTQ_DIR
+        if [ $(find $FASTQ_DIR -name "*.fastq.gz" | wc -l) -eq 0 ]; then
+            echo "No fastq.gz files found in fastq dir. Exiting with code 1"
+            exit 1
+        fi
+        find $FASTQ_DIR -name "*.fastq.gz" -exec mv {} ${FASTQ_DIR}/ \;
+        BCL_SIZE=$(du -sh $RUN_DIR | cut -f 1)
+        UND_SIZE=$(du -shc ${FASTQ_DIR}/Undetermined*.fastq.gz | tail -n 1 | cut -f 1)
+        FASTQ_SIZE=$(ls ${FASTQ_DIR}/*.fastq.gz | grep -v "Undetermined\|extracted" | xargs du -shc | tail -n 1 | cut -f 1)
+        echo -e "$BCL_SIZE run dir produced $UND_SIZE of undetermined fastq.gz and $FASTQ_SIZE of determined fastq.gz"
+        echo "### Demultiplexing ### - END: $(date)"
     fi
-    if [ ! -f $SAMPLE_SHEET ]; then
-        echo "Sample sheet $SAMPLE_SHEET not found. Exiting with code 1"
+
+
+    if [ -z $R1_SUFFIX ] || [ -z $R2_SUFFIX ]; then
+        R1_SUFFIX="_L001_R1_001.fastq.gz"
+        R2_SUFFIX="_L001_R2_001.fastq.gz"
+        if [ $(find ${FASTQ_DIR}/ -maxdepth 1 -name "*${R1_SUFFIX}" | wc -l) -eq 0 ]; then
+            R1_SUFFIX="_R1_001.fastq.gz"
+            R2_SUFFIX="_R2_001.fastq.gz"
+        fi
+    fi
+    SAMPLE_ARRAY=( $(find ${FASTQ_DIR}/ -maxdepth 1 -name "*${R1_SUFFIX}" -exec basename {} \; | \
+        grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") )
+    if [ ${#SAMPLE_ARRAY[@]} -eq 0 ]; then
+        echo "No fastq.gz files found in the sample directory. Exiting with code 1"
+        exit 1
+    else
+        echo -e "Number of samples: ${#SAMPLE_ARRAY[@]}\nSamples: ${SAMPLE_ARRAY[@]}"
+    fi
+
+
+    echo "### Splitting Fastqs ### - START: $(date)"
+    JOB_COUNT=${#SAMPLE_ARRAY[@]}
+    echo -e "Reads per align job: $READS_PER_SPLIT\nSplit jobs to run: $JOB_COUNT"
+    TEMP_ARRAY_INCREMENT=1000
+    TEMP_ARRAY_START=1
+    while [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; do
+        TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
+        TEMP_JOB_COUNT=${#TEMP_SAMPLE_ARRAY[@]}
+        echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_SAMPLE_ARRAY[@]} - 1))"
+        TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
+        sbatch --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
+            --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/1_split_fastqs.sh \
+            $FASTQ_DIR $RESULTS_DIR $R1_SUFFIX $R2_SUFFIX $READS_PER_SPLIT $TEMP_SAMPLES_STRING
+        TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
+    done
+    if [ $(ls -d split_aligning* | wc -l) -ne $JOB_COUNT ]; then
+        echo "$(ls -d split_aligning* | wc -l) split dirs found but expected $JOB_COUNT. Exiting with code 1"
         exit 1
     fi
-    echo -e "Run dir: $RUN_DIR\nSample sheet: $SAMPLE_SHEET"
-    sbatch --wait -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
-        ${SCRIPT_DIR}/0_demultiplexer.sh --run_dir $RUN_DIR --sample_sheet $SAMPLE_SHEET --fastq_dir $FASTQ_DIR
-    if [ $(find $FASTQ_DIR -name "*.fastq.gz" | wc -l) -eq 0 ]; then
-        echo "No fastq.gz files found in fastq dir. Exiting with code 1"
+    rm ${STD_ERR_OUT_DIR}/*1_split_fastqs.out ${STD_ERR_OUT_DIR}/*1_split_fastqs.err
+    echo "### Splitting Fastqs ### - END: $(date)"
+
+
+    echo "### Aligning Fastqs ### - START: $(date)"
+    FASTQ_ARRAY=()
+    for SAMPLE in ${SAMPLE_ARRAY[@]}; do
+        FASTQ_ARRAY+=( $(ls split_aligning_${SAMPLE}/${SAMPLE}_R1_split_[0-9]*.fastq) )
+    done
+    JOB_COUNT=${#FASTQ_ARRAY[@]}
+    echo -e "Align jobs to run: $JOB_COUNT"
+    TEMP_ARRAY_INCREMENT=1000
+    TEMP_ARRAY_START=1
+    while [ $TEMP_ARRAY_START -le ${#FASTQ_ARRAY[@]} ]; do
+        TEMP_FASTQ_ARRAY=( ${FASTQ_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
+        TEMP_JOB_COUNT=${#TEMP_FASTQ_ARRAY[@]}
+        echo "Submitting $TEMP_JOB_COUNT jobs for fastqs $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_FASTQ_ARRAY[@]} - 1))"
+        TEMP_FASTQ_STRING=$( IFS=$':'; echo "${TEMP_FASTQ_ARRAY[*]}" )
+        sbatch --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
+            --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_align_reads.sh \
+            $RESULTS_DIR $REF_FASTA $TOOLS_DIR $TRIMMOMATIC $TEMP_FASTQ_STRING
+        TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
+    done
+    ALIGNED_BAMS_FOUND=0
+    for SAMPLE in ${SAMPLE_ARRAY[@]}; do
+        ALIGNED_BAMS_FOUND=$(echo $ALIGNED_BAMS_FOUND $(ls split_aligning_${SAMPLE}/${SAMPLE}_split_[0-9]*${BAM_SUFFIX} | wc -l) | awk '{print $1 + $2 }')
+    done
+    if [ $ALIGNED_BAMS_FOUND -ne $JOB_COUNT ]; then
+        echo "$ALIGNED_BAMS_FOUND BAM files found but expected $JOB_COUNT. Exiting with code 1"
         exit 1
     fi
-    find $FASTQ_DIR -name "*.fastq.gz" -exec mv {} ${FASTQ_DIR}/ \;
-    BCL_SIZE=$(du -sh $RUN_DIR | cut -f 1)
-    UND_SIZE=$(du -shc ${FASTQ_DIR}/Undetermined*.fastq.gz | tail -n 1 | cut -f 1)
-    FASTQ_SIZE=$(ls ${FASTQ_DIR}/*.fastq.gz | grep -v "Undetermined\|extracted" | xargs du -shc | tail -n 1 | cut -f 1)
-    echo -e "$BCL_SIZE run dir produced $UND_SIZE of undetermined fastq.gz and $FASTQ_SIZE of determined fastq.gz"
-    echo "### Demultiplexing ### - END: $(date)"
+    rm ${STD_ERR_OUT_DIR}/*2_align_reads.out ${STD_ERR_OUT_DIR}/*2_align_reads.err
+    echo "### Aligning Fastqs ### - END: $(date)"
 fi
-
-
-if [ -z $R1_SUFFIX ] || [ -z $R2_SUFFIX ]; then
-    R1_SUFFIX="_L001_R1_001.fastq.gz"
-    R2_SUFFIX="_L001_R2_001.fastq.gz"
-    if [ $(find ${FASTQ_DIR}/ -maxdepth 1 -name "*${R1_SUFFIX}" | wc -l) -eq 0 ]; then
-        R1_SUFFIX="_R1_001.fastq.gz"
-        R2_SUFFIX="_R2_001.fastq.gz"
-    fi
-fi
-SAMPLE_ARRAY=( $(find ${FASTQ_DIR}/ -maxdepth 1 -name "*${R1_SUFFIX}" -exec basename {} \; | \
-    grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") )
-if [ ${#SAMPLE_ARRAY[@]} -eq 0 ]; then
-    echo "No fastq.gz files found in the sample directory. Exiting with code 1"
-    exit 1
-else
-    echo -e "Number of samples: ${#SAMPLE_ARRAY[@]}\nSamples: ${SAMPLE_ARRAY[@]}"
-fi
-
-
-echo "### Splitting Fastqs ### - START: $(date)"
-JOB_COUNT=${#SAMPLE_ARRAY[@]}
-echo -e "Reads per align job: $READS_PER_SPLIT\nSplit jobs to run: $JOB_COUNT"
-TEMP_ARRAY_INCREMENT=1000
-TEMP_ARRAY_START=1
-while [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; do
-    TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
-    TEMP_JOB_COUNT=${#TEMP_SAMPLE_ARRAY[@]}
-    echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_SAMPLE_ARRAY[@]} - 1))"
-    TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
-    sbatch --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
-        --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/1_split_fastqs.sh \
-        $FASTQ_DIR $RESULTS_DIR $R1_SUFFIX $R2_SUFFIX $READS_PER_SPLIT $TEMP_SAMPLES_STRING
-    TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
-done
-if [ $(ls -d split_aligning* | wc -l) -ne $JOB_COUNT ]; then
-    echo "$(ls -d split_aligning* | wc -l) split dirs found but expected $JOB_COUNT. Exiting with code 1"
-    exit 1
-fi
-rm ${STD_ERR_OUT_DIR}/*1_split_fastqs.out ${STD_ERR_OUT_DIR}/*1_split_fastqs.err
-echo "### Splitting Fastqs ### - END: $(date)"
-
-
-echo "### Aligning Fastqs ### - START: $(date)"
-FASTQ_ARRAY=()
-for SAMPLE in ${SAMPLE_ARRAY[@]}; do
-    FASTQ_ARRAY+=( $(ls split_aligning_${SAMPLE}/${SAMPLE}_R1_split_[0-9]*.fastq) )
-done
-JOB_COUNT=${#FASTQ_ARRAY[@]}
-echo -e "Align jobs to run: $JOB_COUNT"
-TEMP_ARRAY_INCREMENT=1000
-TEMP_ARRAY_START=1
-while [ $TEMP_ARRAY_START -le ${#FASTQ_ARRAY[@]} ]; do
-    TEMP_FASTQ_ARRAY=( ${FASTQ_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
-    TEMP_JOB_COUNT=${#TEMP_FASTQ_ARRAY[@]}
-    echo "Submitting $TEMP_JOB_COUNT jobs for fastqs $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_FASTQ_ARRAY[@]} - 1))"
-    TEMP_FASTQ_STRING=$( IFS=$':'; echo "${TEMP_FASTQ_ARRAY[*]}" )
-    sbatch --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
-        --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_align_reads.sh \
-        $RESULTS_DIR $REF_FASTA $TOOLS_DIR $TRIMMOMATIC $TEMP_FASTQ_STRING
-    TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
-done
-ALIGNED_BAMS_FOUND=0
-for SAMPLE in ${SAMPLE_ARRAY[@]}; do
-    ALIGNED_BAMS_FOUND=$(echo $ALIGNED_BAMS_FOUND $(ls split_aligning_${SAMPLE}/${SAMPLE}_split_[0-9]*.bam | wc -l) | awk '{print $1 + $2 }')
-done
-if [ $ALIGNED_BAMS_FOUND -ne $JOB_COUNT ]; then
-    echo "$ALIGNED_BAMS_FOUND BAM files found but expected $JOB_COUNT. Exiting with code 1"
-    exit 1
-fi
-rm ${STD_ERR_OUT_DIR}/*2_align_reads.out ${STD_ERR_OUT_DIR}/*2_align_reads.err
-echo "### Aligning Fastqs ### - END: $(date)"
 
 
 echo "### Processing samples ### - START: $(date)"
+SAMPLE_ARRAY=( $(ls *${BAM_SUFFIX} | sed "s/${BAM_SUFFIX}//") )
+if [ ${#SAMPLE_ARRAY[@]} -eq 0 ]; then
+    echo "No BAM files found in the sample directory. Exiting with code 1"
+    exit 1
+fi
 JOB_COUNT=${#SAMPLE_ARRAY[@]}
 echo "Process sample jobs to run: $JOB_COUNT"
 TEMP_ARRAY_INCREMENT=1000
@@ -208,11 +229,12 @@ while [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; do
     TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
     sbatch --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
         --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/3_process_sample.sh \
-        $RESULTS_DIR $TARGETS_BED $INTERVAL_LIST $REFERENCE_DIR $CLEAN_DEEP_SEQ_TOOL_DIR $PROJECT $TEMP_SAMPLES_STRING
+        $RESULTS_DIR $TARGETS_BED $INTERVAL_LIST $REFERENCE_DIR $CLEAN_DEEP_SEQ_TOOL_DIR \
+        $PROJECT $ONLY_CALL_VARIANTS $BAM_SUFFIX $TEMP_SAMPLES_STRING
     TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
 done
-if [ $(ls *.bam | wc -l) -ne $JOB_COUNT ]; then
-    echo "$(ls *.bam | wc -l) BAM files found but expected $JOB_COUNT. Exiting with code 1"
+if [ $(ls *${BAM_SUFFIX} | wc -l) -ne $JOB_COUNT ]; then
+    echo "$(ls *${BAM_SUFFIX} | wc -l) BAM files found but expected $JOB_COUNT. Exiting with code 1"
     exit 1
 fi
 echo "### Processing samples ### - END: $(date)"
