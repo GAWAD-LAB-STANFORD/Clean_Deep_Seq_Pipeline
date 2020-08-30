@@ -53,7 +53,7 @@ echo "### Calculating QC metrics ### - START: $(date)"
 bedtools bamtobed -i ${SAMPLE}${BAM_SUFFIX} | cut -f 1-3 > ${SAMPLE}.bed
 echo "Bam to bed conversion done"
 echo -e "chr\tstart\tend\tcovered_features\tcovered_bases\tbed_length\tbreadth_coverage_fraction" > ${SAMPLE}.targets_coverage.tsv
-bedtools coverage -g $REF_GENOME -sorted -a ${PROJECT}.temporary_3_column_bed_interval_file -b ${SAMPLE}.bed >> ${SAMPLE}.targets_coverage.tsv
+bedtools coverage -g $REF_GENOME -sorted -a $TARGETS_BED -b ${SAMPLE}.bed >> ${SAMPLE}.targets_coverage.tsv
 echo "Coverage calculated"
 bedtools intersect -u -sorted -g $REF_GENOME -a $TARGETS_BED -b ${SAMPLE}.bed | samtools sort -n - | cut -f 1 | uniq | wc -l > ${SAMPLE}.targets_intersections.txt
 echo "Intersect calculated"
