@@ -17,10 +17,11 @@ For more information, read the README.md"
 PIPELINE_DIR=
 
 # Reads in command line option arguments and assigns them to variables
-TRIMMOMATIC=1
-PANEL_BED="0"
-PANEL_INTERVAL_LIST="0"
+SKIP_TRIMMOMATIC=0
+PANEL_BED=0
+PANEL_INTERVAL_LIST=0
 ONLY_CALL_VARIANTS=0
+BAM_SUFFIX=".bam"
 while [ "$1" != "" ]; do
     case $1 in
         -h | --help )               echo -e $HELP
@@ -53,7 +54,7 @@ while [ "$1" != "" ]; do
         --panel_interval_list )     shift
                                     PANEL_INTERVAL_LIST=$1
                                     ;;
-        --no_trimming )             TRIMMOMATIC=0
+        --no_trimming )             SKIP_TRIMMOMATIC=1
                                     ;;
         -d | --pipeline_dir )       shift
                                     PIPELINE_DIR=$1
@@ -87,7 +88,7 @@ if [ -z $STD_ERR_OUT_DIR ] || [ -z $FASTQ_DIR ] || [ -z $RESULTS_DIR ] || [ -z $
 fi
 echo -e "START: $(date)\nClean Deep Seq Pipeline\nErr out dir: $STD_ERR_OUT_DIR\nFastq dir: $FASTQ_DIR\nResults dir: $RESULTS_DIR\nProject: $PROJECT"
 cd $RESULTS_DIR
-if [ $TRIMMOMATIC -eq 0 ]; then
+if [ $SKIP_TRIMMOMATIC -eq 1 ]; then
     echo "No trimming specified - will not run trimmomatic"
 fi
 if [ "$PANEL_BED" != "0" ] && [ "$PANEL_INTERVAL_LIST" != "0" ]; then
@@ -113,7 +114,6 @@ ml R/4.0.2
 
 
 if [ $ONLY_CALL_VARIANTS -eq 0 ]; then
-# Demultiplexing option
     if [ ! -z $RUN_DIR ]; then
         echo "### Demultiplexing ### - START: $(date)"
         if [ -z $SAMPLE_SHEET ]; then
@@ -137,8 +137,8 @@ if [ $ONLY_CALL_VARIANTS -eq 0 ]; then
         echo -e "$BCL_SIZE run dir produced $UND_SIZE of undetermined fastq.gz and $FASTQ_SIZE of determined fastq.gz"
         echo "### Demultiplexing ### - END: $(date)"
     fi
-
-
+    
+    
     if [ -z $R1_SUFFIX ] || [ -z $R2_SUFFIX ]; then
         R1_SUFFIX="_L001_R1_001.fastq.gz"
         R2_SUFFIX="_L001_R2_001.fastq.gz"
@@ -155,8 +155,8 @@ if [ $ONLY_CALL_VARIANTS -eq 0 ]; then
     else
         echo -e "Number of samples: ${#SAMPLE_ARRAY[@]}\nSamples: ${SAMPLE_ARRAY[@]}"
     fi
-
-
+    
+    
     echo "### Splitting Fastqs ### - START: $(date)"
     JOB_COUNT=${#SAMPLE_ARRAY[@]}
     echo -e "Reads per align job: $READS_PER_SPLIT\nSplit jobs to run: $JOB_COUNT"
@@ -178,8 +178,8 @@ if [ $ONLY_CALL_VARIANTS -eq 0 ]; then
     fi
     rm ${STD_ERR_OUT_DIR}/*1_split_fastqs.out ${STD_ERR_OUT_DIR}/*1_split_fastqs.err
     echo "### Splitting Fastqs ### - END: $(date)"
-
-
+    
+    
     echo "### Aligning Fastqs ### - START: $(date)"
     FASTQ_ARRAY=()
     for SAMPLE in ${SAMPLE_ARRAY[@]}; do
@@ -196,7 +196,7 @@ if [ $ONLY_CALL_VARIANTS -eq 0 ]; then
         TEMP_FASTQ_STRING=$( IFS=$':'; echo "${TEMP_FASTQ_ARRAY[*]}" )
         sbatch --wait -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
             --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_align_reads.sh \
-            $RESULTS_DIR $REF_FASTA $TOOLS_DIR $TRIMMOMATIC $TEMP_FASTQ_STRING
+            $RESULTS_DIR $REF_FASTA $TOOLS_DIR $SKIP_TRIMMOMATIC $TEMP_FASTQ_STRING
         TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
     done
     ALIGNED_BAMS_FOUND=0

@@ -3,14 +3,14 @@
 #SBATCH --job-name=2_align_reads
 #SBATCH --mem=15GB
 #SBATCH --cpus-per-task=1
-#SBATCH --time=23:00:00
+#SBATCH --time=1-00:00:00
 #SBATCH --partition=cgawad
 
 START_TIME=$(date +%s)
 RESULTS_DIR=$1
 REF_FASTA=$2
 TOOLS_DIR=$3
-TRIMMOMATIC=$4
+SKIP_TRIMMOMATIC=$4
 FASTQ_ARRAY=( $(echo $5 | sed 's/:/ /g') )
 FASTQ=${FASTQ_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 
@@ -26,7 +26,7 @@ cd $RESULTS_DIR
 
 ml biology bwa samtools
 
-if [ $TRIMMOMATIC -eq 1 ]; then
+if [ $SKIP_TRIMMOMATIC -eq 0 ]; then
     UNTRIMMED_R1_FASTQ=$R1_FASTQ
     UNTRIMMED_R2_FASTQ=$R2_FASTQ
     R1_FASTQ=$(echo $UNTRIMMED_R1_FASTQ | sed "s/_R1_split_/_R1_trimmed_split_/")
@@ -48,7 +48,7 @@ fi
 bwa mem -M $REF_FASTA ${SPLIT_DIR}/${R1_FASTQ} ${SPLIT_DIR}/${R2_FASTQ} | \
     samtools view -b - | samtools sort -o ${SPLIT_DIR}/${ALIGNED_BAM} -
 
-if [ $TRIMMOMATIC -eq 1 ]; then
+if [ $SKIP_TRIMMOMATIC -eq 0 ]; then
     rm ${SAMPLE}_${SPLIT_NUM}_trimmomatic_log.txt
     rm ${SPLIT_DIR}/${R1_FASTQ} ${SPLIT_DIR}/${R2_FASTQ}
     rm ${SPLIT_DIR}/${UNPAIRED_R1_FASTQ} ${SPLIT_DIR}/${UNPAIRED_R2_FASTQ}

@@ -25,8 +25,6 @@ Run with demultiplexing, wait 12 hours before starting, and email notification w
 For more information, read the README.md"
 
 # Reads in command line option arguments and assigns them to variables
-TRIMMOMATIC=1
-ONLY_CALL_VARIANTS=0
 while [ "$1" != "" ]; do
     case $1 in
         -h | --help )               echo -e $HELP
@@ -59,7 +57,7 @@ while [ "$1" != "" ]; do
         --panel_interval_list )     shift
                                     PANEL_INTERVAL_LIST=$1
                                     ;;
-        --no_trimming )             TRIMMOMATIC=0
+        --no_trimming )             SKIP_TRIMMOMATIC=1
                                     ;;
         -p | --project )            shift
                                     PROJECT=$1
@@ -114,10 +112,10 @@ fi
 if [ ! -z $R2_SUFFIX ]; then
     OPTIONS+=( "--R2_suffix $R2_SUFFIX" )
 fi
-if [ $TRIMMOMATIC -eq 0 ]; then
+if [ ! -z $SKIP_TRIMMOMATIC ]; then
     OPTIONS+=( "--no_trimming" )
 fi
-if [ $ONLY_CALL_VARIANTS -eq 1 ]; then
+if [ ! -z $ONLY_CALL_VARIANTS ]; then
     OPTIONS+=( "--only_call_variants" )
 fi
 if [ ! -z $BAM_SUFFIX ]; then
