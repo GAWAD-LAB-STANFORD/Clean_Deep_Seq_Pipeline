@@ -22,8 +22,7 @@ echo -e "START: $(date)\nClean Deep Seq Pipeline\nSlurm ID: $SLURM_ARRAY_TASK_ID
 echo -e "Results dir: $RESULTS_DIR\nTargets bed: $TARGETS_BED\nInterval list: $INTERVAL_LIST"
 cd $RESULTS_DIR
 
-ml perl R/4.0.2
-ml biology bwa bedtools samtools gatk
+ml R/4.0.2 java gsl biology samtools bedtools gatk
 
 # File and directory paths (reference files available in /oak/stanford/groups/cgawag/Reference_Files/)
 MIN_VISUAL_COVERAGE=10000

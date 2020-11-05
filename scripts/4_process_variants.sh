@@ -17,8 +17,7 @@ ANNOVAR_DIR=$6
 echo -e "START: $(date)\nClean Deep Seq Pipeline\nResults dir: $RESULTS_DIR\nTargets bed: $TARGETS_BED"
 cd $RESULTS_DIR
 
-ml R/4.0.2 java python/3.6.1 perl
-ml biology bedtools py-biopython/1.70_py27
+ml R/4.0.2 java python/3.6.1 perl biology bedtools py-biopython/1.70_py27
 ml python/3.6.1 py-pandas/0.23.0_py36 py-numpy/1.14.3_py36
 
 # Additional CleanDeepSeq filtering
