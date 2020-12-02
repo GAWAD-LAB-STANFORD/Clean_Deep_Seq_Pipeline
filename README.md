@@ -1,3 +1,5 @@
+# This pipeline is deprecated, not used, and not updated 
+
 # Guide to Clean_Deep_Seq_Pipeline
 
 - [Purpose](#purpose)
