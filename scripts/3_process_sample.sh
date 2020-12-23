@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 #SBATCH --job-name=3_process_sample
-#SBATCH --mem=32GB
+#SBATCH --mem=32G
 #SBATCH --cpus-per-task=2
 #SBATCH --time=24:00:00
 #SBATCH --partition=cgawad

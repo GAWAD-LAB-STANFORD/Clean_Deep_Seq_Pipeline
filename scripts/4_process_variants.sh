@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 #SBATCH --job-name=4_process_variants
-#SBATCH --mem=64GB
+#SBATCH --mem=64G
 #SBATCH --cpus-per-task=4
 #SBATCH --time=24:00:00
 #SBATCH --partition=cgawad

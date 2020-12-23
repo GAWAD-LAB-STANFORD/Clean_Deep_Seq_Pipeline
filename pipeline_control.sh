@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 #SBATCH --job-name=pipeline_control
-#SBATCH --mem=15GB
+#SBATCH --mem=15G
 #SBATCH --cpus-per-task=1
 #SBATCH --time=2-00:00:00
 #SBATCH --partition=cgawad
